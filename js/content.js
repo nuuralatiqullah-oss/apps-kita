@@ -52,6 +52,10 @@ window.TEXT = {
   installIos: ['iPhone: open in Safari, tap Share, then "Add to Home Screen".', 'iPhone: buka di Safari, tekan Share, kemudian "Add to Home Screen".'],
   installAndroid: ['Android: open in Chrome, tap the menu, then "Install app".', 'Android: buka di Chrome, tekan menu, kemudian "Install app".'],
   signOut: ['Sign out', 'Log keluar'], wipeDemo: ['Clear demo data', 'Kosongkan data demo'], sure: ['Are you sure?', 'Anda pasti?'],
+  refresh: ['Refresh / update app', 'Muat semula / kemas kini'], appearance: ['Appearance', 'Paparan'],
+  themeAuto: ['Phone', 'Ikut telefon'], themeLight: ['Light', 'Cerah'], themeDark: ['Dark', 'Gelap'],
+  morning: ['Good morning', 'Selamat pagi'], afternoon: ['Good afternoon', 'Selamat tengah hari'], evening: ['Good evening', 'Selamat petang'],
+  show: ['Show password', 'Tunjuk kata laluan'], saved: ['Saved', 'Disimpan'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

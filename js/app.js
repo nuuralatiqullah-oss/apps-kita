@@ -44,11 +44,11 @@
   const byId = id => data.items.find(i => i.id === id);
   const nameOf = id => (data.me.user_id === id ? data.me.name : data.partner && data.partner.user_id === id ? data.partner.name : t('partner'));
 
-  function toast(msg) {
+  function toast(msg, ms) {
     toastBox.textContent = msg;
     toastBox.classList.add('on');
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => toastBox.classList.remove('on'), 3500);
+    toast.timer = setTimeout(() => toastBox.classList.remove('on'), ms || 3500);
   }
 
   // ---------- loading ----------
@@ -75,6 +75,7 @@
       return false;
     }
     await refresh();
+    toast('✓ ' + t('saved'), 1500);
     return true;
   }
   const trash = id => act(() => store.update(id, { deleted_at: new Date().toISOString() }));
@@ -243,8 +244,15 @@
   }
 
   // ---------- screens ----------
-  const card = (title, body, cls) => `<section class="card ${cls || ''}">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
-  const empty = msg => `<p class="muted center">${msg}</p>`;
+  const card = (title, body, cls, emoji) => `<section class="card ${cls || ''}">${title ? `<h3>${emoji ? `<span class="emo" aria-hidden="true">${emoji}</span>` : ''}${title}</h3>` : ''}${body}</section>`;
+  const empty = (msg, emoji) => `<p class="muted center"><span class="illus" aria-hidden="true">${emoji}</span>${msg}</p>`;
+  const floaters = '<div class="floaters" aria-hidden="true"><i>💚</i><i>✨</i><i>🧡</i><i>🌸</i></div>';
+  const face = name => `<span class="face" aria-hidden="true">${esc(Array.from(name || '?')[0].toUpperCase())}</span>`;
+  const greeting = () => { const h = new Date().getHours(); return t(h < 12 ? 'morning' : h < 19 ? 'afternoon' : 'evening'); };
+  const themeCard = () => {
+    const now = window.applyTheme();
+    return `<div class="split three">${[['auto', 'themeAuto', '📱'], ['light', 'themeLight', '☀️'], ['dark', 'themeDark', '🌙']].map(([k, key, e]) => `<button class="${now === k ? 'primary small' : ''}" data-act="theme" data-id="${k}" aria-pressed="${now === k}">${e} ${t(key)}</button>`).join('')}</div>`;
+  };
   const fab = (action, text) => `<button class="fab" data-act="${action}">+ ${text}</button>`;
 
   function homeScreen() {
@@ -266,7 +274,10 @@
       <button data-act="join">${t('haveCode')}</button>`);
 
     return `<header class="hero">
-        <p class="muted">${fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        ${floaters}
+        <div class="top"><span class="muted">${fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="round" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">⟳</button></div>
+        <div class="pair">${face(data.me.name)}<span class="heart" aria-hidden="true">❤️</span>${face(data.partner ? data.partner.name : '+')}</div>
+        <p class="muted">${greeting()}</p>
         <h1>${esc(t('hello', data.me.name))}</h1>
         ${since && since <= day
           ? `<button class="days" data-act="since"><b>${dayNumber(day) - dayNumber(since)}</b> ${t('daysTogether')}${data.partner ? ' · ' + esc(data.partner.name) : ''}</button>`
@@ -279,10 +290,10 @@
         ${mine && theirs ? `<p class="bubble alt"><b>${esc(data.partner.name)}:</b> ${esc(theirs.body)}</p>` : ''}
         ${data.partner && !theirs && mine ? `<p class="muted">${t('waiting')}</p>` : ''}
         ${data.partner && !mine ? `<p class="muted">${t('hidden')}</p>` : ''}
-        <div class="split"><span class="muted">${t('streak', streak())}</span><button class="primary small" data-act="answer">${t(mine ? 'editAnswer' : 'answer')}</button></div>`, 'accent')}
-      ${card(t('note'), `${note ? `<p class="big">${esc(note.data.text)}</p><p class="muted">${esc(nameOf(note.created_by))}</p>` : `<p class="muted">${t('noNote')}</p>`}<button data-act="note">${t('writeNote')}</button>`)}
-      ${card(t('comingUp'), soon.length ? soon.map(({ e, day: d }) => `<button class="line" data-act="editEvent" data-id="${e.id}"><span>${esc(e.data.title)}</span><span class="muted">${fmtDate(d)}${e.data.time ? ' · ' + e.data.time : ''}</span></button>`).join('') : `<p class="muted">${t('nothingPlanned')}</p>`)}
-      ${card(t('idea'), `<p class="big">${esc(idea)}</p><div class="split"><button data-act="planIdea" data-id="${esc(idea)}">${t('planIt')}</button><button data-act="nextIdea">${t('another')}</button></div>`)}
+        <div class="split"><span class="muted">${t('streak', streak())}</span><button class="primary small" data-act="answer">${t(mine ? 'editAnswer' : 'answer')}</button></div>`, 'accent', '💬')}
+      ${card(t('note'), `${note ? `<p class="big">${esc(note.data.text)}</p><p class="muted">${esc(nameOf(note.created_by))}</p>` : `<p class="muted">${t('noNote')}</p>`}<button data-act="note">${t('writeNote')}</button>`, '', '💌')}
+      ${card(t('comingUp'), soon.length ? soon.map(({ e, day: d }) => `<button class="line" data-act="editEvent" data-id="${e.id}"><span>${esc(e.data.title)}</span><span class="muted">${fmtDate(d)}${e.data.time ? ' · ' + e.data.time : ''}</span></button>`).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${card(t('idea'), `<p class="big">${esc(idea)}</p><div class="split"><button data-act="planIdea" data-id="${esc(idea)}">${t('planIt')}</button><button data-act="nextIdea">${t('another')}</button></div>`, '', '🎈')}
       <div class="tiles">
         <button data-act="tab" data-id="tasks">${icon('tasks')}<b>${t('tasks')}</b><span class="muted">${t('todo', todo)}</span></button>
         <button data-act="tab" data-id="money">${icon('money')}<b>${t('money')}</b><span class="muted">${t('spentMonth', rm(spent))}</span></button>
@@ -300,7 +311,7 @@
         <span class="muted">${esc(who)}${d.due && !d.done ? ' · ' + fmtDate(d.due) : ''}${d.repeat && d.repeat !== 'none' ? ' · ↻' : ''}</span></button></div>`;
     };
     return `<h1>${t('tasks')}</h1>
-      ${open.length ? card('', open.map(row).join('')) : empty(t('noTasks'))}
+      ${open.length ? card('', open.map(row).join('')) : empty(t('noTasks'), '🌿')}
       ${done.length ? card(t('done'), done.map(row).join('')) : ''}
       ${fab('newTask', t('newTask'))}`;
   }
@@ -311,7 +322,7 @@
     if (!list) {
       const lists = all('list');
       return `<h1>${t('lists')}</h1>
-        ${lists.length ? lists.map(l => `<button class="card line" data-act="openList" data-id="${l.id}"><b>${esc(l.data.name)}</b><span class="muted">${t('left', items.filter(i => i.data.list === l.id && !i.data.done).length)}</span></button>`).join('') : empty(t('noLists'))}
+        ${lists.length ? lists.map(l => `<button class="card line" data-act="openList" data-id="${l.id}"><b>${esc(l.data.name)}</b><span class="muted">${t('left', items.filter(i => i.data.list === l.id && !i.data.done).length)}</span></button>`).join('') : empty(t('noLists'), '🛒')}
         ${fab('newList', t('newList'))}`;
     }
     const mine = items.filter(i => i.data.list === list.id).sort((a, b) => !!a.data.done - !!b.data.done);
@@ -346,7 +357,7 @@
 
   function moneyScreen() {
     const accounts = all('account'), categories = all('category');
-    if (!accounts.length) return `<h1>${t('money')}</h1>${card('', `<p class="center">${t('startMoney')}</p><button class="primary" data-act="startMoney">${t('start')}</button>`)}`;
+    if (!accounts.length) return `<h1>${t('money')}</h1>${card('', `<p class="center"><span class="illus" aria-hidden="true">💰</span>${t('startMoney')}</p><button class="primary" data-act="startMoney">${t('start')}</button>`)}`;
     const entries = all('entry').filter(e => e.data.date.startsWith(moneyMonth)).sort((a, b) => b.data.date.localeCompare(a.data.date));
     const total = type => entries.filter(e => e.data.type === type).reduce((s, e) => s + e.data.amount, 0);
     const balance = accounts.reduce((s, a) => s + accountBalance(a.id), 0);
@@ -371,23 +382,24 @@
         <p class="muted">${t('partnerIs')}: ${p ? esc(p.name) + (p.birthday ? ' · ' + fmtDate(p.birthday, { day: 'numeric', month: 'long' }) : '') : t('notJoined')}</p>
         <button data-act="editProfile">${t('editProfile')}</button><button data-act="since">${t('togetherSince')}: ${data.couple.together_since ? fmtDate(data.couple.together_since, { dateStyle: 'medium' }) : '—'}</button>`)}
       ${card(t('language'), `<div class="split"><button class="${lang === 'en' ? 'primary small' : ''}" data-act="lang" data-id="en">English</button><button class="${lang === 'ms' ? 'primary small' : ''}" data-act="lang" data-id="ms">Bahasa Melayu</button></div>`)}
+      ${card(t('appearance'), themeCard(), '', '🎨')}
       ${card(t('install'), `<p class="muted">${t('installAndroid')}</p><p class="muted">${t('installIos')}</p>`)}
       ${card(t('trash'), gone.length ? gone.map(i => `<div class="line"><span>${esc(title(i))}</span><button data-act="restore" data-id="${i.id}">${t('restore')}</button></div>`).join('') : `<p class="muted">${t('empty')}</p>`)}
-      ${card('', `<button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}`;
+      ${card('', `<button data-act="refresh">⟳ ${t('refresh')}</button><button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}`;
   }
 
   function authScreen() {
     nav.hidden = true;
     const signup = authMode === 'signup';
-    app.innerHTML = `<div class="auth"><img src="icons/icon-192.png" alt="" width="96" height="96"><h1>Apps Kita</h1><p class="muted">${t('tagline')}</p>
+    app.innerHTML = `<div class="auth enter">${floaters}<div class="top"><span></span><button class="round" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">⟳</button></div><img src="icons/icon-192.png" alt="" width="96" height="96"><h1>Apps Kita</h1><p class="muted">${t('tagline')}</p>
       <form id="auth">
         ${store.demo || signup ? `<label>${t('yourName')}<input name="name" required maxlength="60" autocomplete="name"></label>` : ''}
         ${store.demo ? '' : `<label>${t('email')}<input name="email" type="email" required autocomplete="email"></label>
-        <label>${t('password')}<input name="password" type="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>`}
+        <label>${t('password')}<span class="pw"><input name="password" type="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"><button type="button" data-act="showPassword" aria-label="${t('show')}">👁️</button></span></label>`}
         <button class="primary">${t(store.demo ? 'tryDemo' : signup ? 'signUp' : 'signIn')}</button>
       </form>
       ${store.demo ? `<p class="banner">${t('demoNote')}</p>` : `<button data-act="authMode">${t(signup ? 'haveAccount' : 'newHere')}</button>`}
-      <div class="split"><button data-act="lang" data-id="en">English</button><button data-act="lang" data-id="ms">Bahasa Melayu</button></div></div>`;
+      <div class="split"><button data-act="lang" data-id="en">English</button><button data-act="lang" data-id="ms">Bahasa Melayu</button></div>${themeCard()}</div>`;
   }
 
   const SCREENS = { home: homeScreen, tasks: tasksScreen, lists: listsScreen, calendar: calendarScreen, money: moneyScreen, profile: profileScreen };
@@ -401,6 +413,9 @@
     const input = $('#addItem input');
     const typed = input ? { value: input.value, focus: document.activeElement === input, list: openList } : null;
     app.innerHTML = SCREENS[tab]();
+    const screen = tab + (openList || '');
+    app.classList.toggle('enter', screen !== render.last);
+    render.last = screen;
     const again = $('#addItem input');
     if (typed && again && typed.list === openList) { again.value = typed.value; if (typed.focus) again.focus(); }
   }
@@ -412,6 +427,18 @@
     closeSheet() { sheet.close(); },
     async sheetDelete() { if (confirm(t('sure')) && await removeSheet()) sheet.close(); },
     lang(id) { lang = id; localStorage.setItem('kita-lang', id); render(); },
+    theme(id) { window.applyTheme(id); render(); },
+    showPassword() { const i = $('input[name=password]'); i.type = i.type === 'password' ? 'text' : 'password'; },
+    async refresh() {
+      const button = $('[data-act=refresh]');
+      if (button) button.classList.add('spin');
+      // Fetch a newer version of the app if there is one, then start afresh.
+      try {
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      } catch (e) { /* offline: reload from the saved copy */ }
+      location.reload();
+    },
     authMode() { authMode = authMode === 'signup' ? 'signin' : 'signup'; render(); },
     async shareCode() {
       const text = t('shareText', data.couple.invite_code) + ' ' + location.href.split('#')[0];
@@ -484,6 +511,7 @@
       await store.signOut();
       localStorage.removeItem('kita-cache');
       data = null; tab = 'home'; openList = null; authMode = 'signin';
+      window.scrollTo(0, 0);
       render();
     }
   };

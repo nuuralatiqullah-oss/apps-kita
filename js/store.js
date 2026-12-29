@@ -104,5 +104,5 @@
   }
 
   const cfg = window.KITA_CONFIG || {};
-  window.store = cfg.supabaseUrl && cfg.supabaseKey ? cloudStore(new URL(cfg.supabaseUrl.trim()).origin, cfg.supabaseKey.trim()) : demoStore();
+  window.store = cfg.supabaseUrl && cfg.supabaseKey ? cloudStore(cfg.supabaseUrl.trim().replace(/(\/(rest|auth)\/v1.*|\/+)$/, ''), cfg.supabaseKey.trim()) : demoStore();
 })();

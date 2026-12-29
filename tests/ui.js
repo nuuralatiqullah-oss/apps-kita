@@ -28,7 +28,7 @@ const shots = process.argv[2];
   const click = (act, id) => page.click(`[data-act="${act}"]${id ? `[data-id="${id}"]` : ''}`);
   const save = async () => { await page.click('dialog button[type=submit]'); await page.waitForSelector('dialog[open]', { state: 'detached' }); };
   const has = async text => assert((await page.textContent('#app')).includes(text), 'missing: ' + text);
-  const shot = async name => shots && page.screenshot({ path: path.join(shots, name + '.png') });
+  const shot = async name => shots && await page.waitForTimeout(3800) === undefined && page.screenshot({ path: path.join(shots, name + '.png') });
 
   await page.goto(url);
   await page.fill('input[name=name]', 'Aina <b>');
@@ -73,10 +73,20 @@ const shots = process.argv[2];
   await shot('money');
 
   await click('tab', 'profile'); await has('Recently deleted');
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  await click('theme', 'dark'); assert.strictEqual(await theme(), 'dark');
+  await click('theme', 'light'); assert.strictEqual(await theme(), 'light');
+  assert((await page.getAttribute('meta[name=viewport]', 'content')).includes('maximum-scale=1'));
+  await Promise.all([page.waitForEvent('load'), page.click('[data-act=refresh]')]);
+  await page.waitForSelector('text=Hi, Aina'); assert.strictEqual(await theme(), 'light', 'theme is remembered');
+  await click('tab', 'profile');
   await click('restore');
   await click('lang', 'ms'); await has('Bahasa');
   await click('tab', 'home'); await has('Soalan hari ini');
   await shot('home');
+  await click('tab', 'profile'); await click('theme', 'dark'); await click('tab', 'home'); await shot('dark');
+  await click('tab', 'profile'); await click('theme', 'light'); await click('signOut'); await shot('login');
+  await page.fill('input[name=name]', 'Aina'); await page.click('#auth .primary');
   await page.reload(); await page.waitForSelector('text=Soalan hari ini');
 
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
