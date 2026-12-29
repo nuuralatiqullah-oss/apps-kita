@@ -1,0 +1,8 @@
+// Fill these in from Supabase -> Project Settings -> API (see README).
+// The "anon" / "publishable" key is meant to be public; your data is protected
+// by the row level security rules in supabase/schema.sql.
+// NEVER put the "service_role" or "secret" key here.
+window.KITA_CONFIG = {
+  supabaseUrl: '',
+  supabaseKey: ''
+};

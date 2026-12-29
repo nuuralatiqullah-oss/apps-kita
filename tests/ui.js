@@ -1,0 +1,86 @@
+// Clicks through demo mode in a phone-sized browser. Usage: node tests/ui.js [screenshot-dir]
+const http = require('http'), fs = require('fs'), path = require('path');
+const assert = require('assert');
+const { chromium, devices } = require('playwright');
+const root = path.join(__dirname, '..');
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const shots = process.argv[2];
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    let file = path.join(root, decodeURIComponent(req.url.split('?')[0]));
+    if (file.endsWith(path.sep)) file += 'index.html';
+    fs.readFile(file, (err, body) => {
+      res.writeHead(err ? 404 : 200, { 'content-type': types[path.extname(file)] || 'text/plain' });
+      res.end(body);
+    });
+  }).listen(0);
+  const url = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, locale: 'en-MY' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  page.on('dialog', d => d.accept());
+  const click = (act, id) => page.click(`[data-act="${act}"]${id ? `[data-id="${id}"]` : ''}`);
+  const save = async () => { await page.click('dialog button[type=submit]'); await page.waitForSelector('dialog[open]', { state: 'detached' }); };
+  const has = async text => assert((await page.textContent('#app')).includes(text), 'missing: ' + text);
+  const shot = async name => shots && page.screenshot({ path: path.join(shots, name + '.png') });
+
+  await page.goto(url);
+  await page.fill('input[name=name]', 'Aina <b>');
+  await page.click('#auth .primary');
+  await has('Hi, Aina <b>');
+
+  await click('since'); await page.fill('input[name=since]', '2020-01-01'); await save();
+  await has('days together');
+  await click('answer'); await page.fill('textarea[name=body]', 'Teh tarik'); await save();
+  await has('Teh tarik'); await has('1 day streak');
+  await click('note'); await page.fill('textarea[name=text]', 'Drive safe'); await save();
+  await has('Drive safe');
+  await click('planIdea'); await save();
+
+  await click('tab', 'tasks'); await click('newTask');
+  await page.fill('input[name=title]', 'Pay water bill');
+  await page.selectOption('select[name=repeat]', 'monthly'); await save();
+  await click('toggleTask');
+  assert.strictEqual(await page.locator('.todo').count(), 2, 'repeating task makes the next one');
+  assert.strictEqual(await page.locator('.todo.ticked').count(), 1);
+  await shot('tasks');
+
+  await click('tab', 'lists'); await click('newList'); await page.fill('input[name=name]', 'Groceries'); await save();
+  await page.fill('#addItem input', 'Eggs'); await page.press('#addItem input', 'Enter'); await has('Eggs');
+  await click('toggleItem'); assert.strictEqual(await page.locator('.todo.ticked').count(), 1);
+  await click('trash'); assert.strictEqual(await page.locator('.todo').count(), 0);
+
+  await click('tab', 'calendar'); await click('newEvent');
+  await page.fill('input[name=title]', 'Anniversary dinner'); await page.fill('input[name=time]', '20:00'); await save();
+  await has('Anniversary dinner');
+  const download = page.waitForEvent('download');
+  await page.locator('[data-act=ics]').first().click();
+  assert(fs.readFileSync(await (await download).path(), 'utf8').includes('BEGIN:VEVENT'));
+  await shot('calendar');
+
+  await click('tab', 'money'); await click('startMoney');
+  await click('entry', 'income'); await page.fill('input[name=amount]', '3000'); await save();
+  await click('entry', 'expense'); await page.fill('input[name=amount]', '12,50'); await save();
+  await has('RM2,987.50'); await has('RM12.50');
+  await click('entry', 'transfer'); await page.fill('input[name=amount]', '100'); await save();
+  await has('RM2,987.50');
+  await shot('money');
+
+  await click('tab', 'profile'); await has('Recently deleted');
+  await click('restore');
+  await click('lang', 'ms'); await has('Bahasa');
+  await click('tab', 'home'); await has('Soalan hari ini');
+  await shot('home');
+  await page.reload(); await page.waitForSelector('text=Soalan hari ini');
+
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true); await page.reload(); await page.waitForSelector('text=Soalan hari ini');
+  assert.deepStrictEqual(errors, []);
+  console.log('UI checks passed');
+  await browser.close(); server.close();
+})().catch(e => { console.error(e); process.exit(1); });
