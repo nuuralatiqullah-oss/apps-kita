@@ -3,6 +3,6 @@
 // by the row level security rules in supabase/schema.sql.
 // NEVER put the "service_role" or "secret" key here.
 window.KITA_CONFIG = {
-  supabaseUrl: 'https://wudqimkxqsylvakiuwuz.supabase.co/rest/v1/',
+  supabaseUrl: 'https://wudqimkxqsylvakiuwuz.supabase.co',
   supabaseKey: 'sb_publishable__BGdeh4R0ZJDhGAAX84fAg_c43DgV4v'
 };

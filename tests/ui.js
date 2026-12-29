@@ -10,6 +10,8 @@ const shots = process.argv[2];
   const server = http.createServer((req, res) => {
     let file = path.join(root, decodeURIComponent(req.url.split('?')[0]));
     if (file.endsWith(path.sep)) file += 'index.html';
+    // The test always runs in demo mode, whatever config.js holds.
+    if (file === path.join(root, 'config.js')) { res.writeHead(200, { 'content-type': types['.js'] }); return res.end('window.KITA_CONFIG = {};'); }
     fs.readFile(file, (err, body) => {
       res.writeHead(err ? 404 : 200, { 'content-type': types[path.extname(file)] || 'text/plain' });
       res.end(body);
