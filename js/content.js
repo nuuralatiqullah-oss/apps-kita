@@ -5,7 +5,7 @@ window.TEXT = {
   save: ['Save', 'Simpan'], cancel: ['Cancel', 'Batal'], delete: ['Delete', 'Padam'], add: ['Add', 'Tambah'],
   tagline: ['A small space for the two of us.', 'Ruang kecil untuk kita berdua.'],
   email: ['Email', 'E-mel'], password: ['Password (at least 8 characters)', 'Kata laluan (sekurang-kurangnya 8 aksara)'],
-  yourName: ['Your full name', 'Nama penuh anda'], signIn: ['Sign in', 'Log masuk'], signUp: ['Create account', 'Daftar akaun'],
+  yourName: ['Your name(nickname)', 'Nama anda(panggilan)'], signIn: ['Sign in', 'Log masuk'], signUp: ['Create account', 'Daftar akaun'],
   haveAccount: ['I already have an account', 'Saya sudah ada akaun'], newHere: ['I am new here', 'Saya pengguna baharu'],
   tryDemo: ['Try it on this phone', 'Cuba di telefon ini'],
   demoNote: ['Demo mode: everything stays on this phone and is not shared yet.', 'Mod demo: semua data kekal di telefon ini dan belum dikongsi.'],
