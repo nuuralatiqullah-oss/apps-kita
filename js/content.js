@@ -56,6 +56,17 @@ window.TEXT = {
   themeAuto: ['Phone', 'Ikut telefon'], themeLight: ['Light', 'Cerah'], themeDark: ['Dark', 'Gelap'],
   morning: ['Good morning', 'Selamat pagi'], afternoon: ['Good afternoon', 'Selamat tengah hari'], evening: ['Good evening', 'Selamat petang'],
   show: ['Show password', 'Tunjuk kata laluan'], saved: ['Saved', 'Disimpan'],
+  keydate: ['Important date', 'Tarikh penting'], appointment: ['Appointment', 'Temu janji'], bill: ['Bill due', 'Bayar bil'],
+  dateHint: ['Date (for birthdays, use the birth year)', 'Tarikh (hari lahir: guna tahun lahir)'], endDate: ['Until (optional, for trips)', 'Hingga (pilihan, untuk percutian)'],
+  place: ['Place (optional)', 'Tempat (pilihan)'], badEnd: ['The end date is before the start.', 'Tarikh tamat lebih awal daripada tarikh mula.'],
+  birthdayOf: ["{0}'s birthday", 'Hari lahir {0}'], ourAnniversary: ['Our anniversary', 'Ulang tahun kita'],
+  today: ['Today', 'Hari ini'], tomorrow: ['Tomorrow', 'Esok'], inDays: ['In {0} days', '{0} hari lagi'],
+  turns: ['Age {0}', 'Umur {0}'], yearsOf: ['Year {0}', 'Tahun ke-{0}'],
+  keyDates: ['Birthdays & important dates', 'Hari lahir & tarikh penting'],
+  noKeyDates: ['Add birthdays in Profile, your date on Home, or tap a button above.', 'Tambah hari lahir di Profil, tarikh bersama di Utama, atau tekan butang di atas.'],
+  addOnDay: ['Add on this day', 'Tambah pada hari ini'], allToPhone: ['Add all to phone calendar', 'Tambah semua ke kalendar telefon'],
+  remindHint: ['Your phone calendar will remind you one day before.', 'Kalendar telefon akan ingatkan sehari sebelum.'],
+  partnerDate: ['Your partner sets this in their Profile.', 'Pasangan anda tetapkan ini di Profil mereka.'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

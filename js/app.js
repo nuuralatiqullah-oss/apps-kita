@@ -98,6 +98,10 @@
       <button type="button" data-act="closeSheet">${t('cancel')}</button></div></form>`;
     sheet.showModal();
   }
+  sheet.addEventListener('change', e => {
+    const repeat = sheet.querySelector('select[name=repeat]');
+    if (e.target.name === 'type' && repeat && sheet.querySelector('input[name=end]')) repeat.value = YEARLY.includes(e.target.value) ? 'yearly' : 'none';
+  });
   sheet.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.target, values = {};
@@ -147,24 +151,47 @@
     });
   }
 
-  const TYPES = ['date_night', 'trip', 'anniversary', 'bday', 'other'];
+  const EMOJI = { date_night: '☕', trip: '✈️', anniversary: '💞', bday: '🎂', keydate: '⭐', appointment: '📍', bill: '🧾', other: '📌' };
+  const TYPES = Object.keys(EMOJI);
+  const YEARLY = ['bday', 'anniversary'];
+  const emoji = type => EMOJI[type] || EMOJI.other;
   function eventForm(item, preset) {
-    const d = item ? item.data : Object.assign({ date: selected, type: 'date_night', repeat: 'none' }, preset);
+    const base = Object.assign({ date: selected, type: 'date_night' }, preset);
+    base.repeat = base.repeat || (YEARLY.includes(base.type) ? 'yearly' : 'none');
+    const d = item ? item.data : base;
     ask(t(item ? 'editEvent' : 'newEvent'), [
       { name: 'title', label: t('title'), value: d.title, required: true },
-      { name: 'date', label: t('date'), type: 'date', value: d.date, required: true },
+      { name: 'type', label: t('type'), type: 'select', value: d.type, options: TYPES.map(k => [k, emoji(k) + ' ' + t(k)]) },
+      { name: 'date', label: t('dateHint'), type: 'date', value: d.date, required: true },
+      { name: 'end', label: t('endDate'), type: 'date', value: d.end },
       { name: 'time', label: t('time'), type: 'time', value: d.time },
-      { name: 'type', label: t('type'), type: 'select', value: d.type, options: TYPES.map(k => [k, t(k)]) },
-      { name: 'repeat', label: t('repeat'), type: 'select', value: d.repeat, options: ['none', 'weekly', 'monthly', 'yearly'].map(k => [k, t(k)]) }
+      { name: 'repeat', label: t('repeat'), type: 'select', value: d.repeat, options: ['none', 'weekly', 'monthly', 'yearly'].map(k => [k, t(k)]) },
+      { name: 'place', label: t('place'), value: d.place },
+      { name: 'memo', label: t('memo'), type: 'textarea', value: d.memo, max: 500 }
     ], v => {
       if (!v.title || !v.date) return false;
-      selected = v.date; shownMonth = v.date.slice(0, 7);
+      if (v.end && v.end < v.date) { toast(t('badEnd')); return false; }
+      if (v.end === v.date || v.repeat !== 'none') v.end = '';
+      // Show the month of the next time it happens, not the year of birth.
+      selected = nextDay(v) || v.date; shownMonth = selected.slice(0, 7);
       return act(() => (item ? patch(item, v) : store.add('event', v)));
     }, item && (() => trash(item.id)));
   }
+  // Birthdays and the anniversary come from the profiles, so nobody types them twice.
+  function autoEvents() {
+    const out = [];
+    for (const p of [data.me, data.partner]) {
+      if (p && p.birthday) out.push({ id: 'auto-' + p.user_id, auto: p === data.me ? 'editProfile' : 'partnerDate', data: { title: t('birthdayOf', p.name), date: p.birthday, type: 'bday', repeat: 'yearly' } });
+    }
+    const since = data.couple.together_since;
+    if (since) out.push({ id: 'auto-since', auto: 'since', data: { title: t('ourAnniversary'), date: since, type: 'anniversary', repeat: 'yearly' } });
+    return out;
+  }
+  const events = () => autoEvents().concat(all('event'));
   function occursOn(d, day) {
     if (day < d.date) return false;
     if (day === d.date) return true;
+    if (d.end && (!d.repeat || d.repeat === 'none')) return day <= d.end;
     const a = fromIso(d.date), b = fromIso(day);
     const lastDay = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
     const sameDom = b.getDate() === Math.min(a.getDate(), lastDay);
@@ -173,15 +200,32 @@
     if (d.repeat === 'yearly') return sameDom && a.getMonth() === b.getMonth();
     return false;
   }
-  function upcoming(limit) {
-    const out = [], events = all('event');
+  // The next day (today or later) on which an event happens, or null.
+  function nextDay(d) {
+    if (d.date > today()) return d.date;
     const day = new Date();
-    for (let i = 0; i < 400 && out.length < limit; i++, day.setDate(day.getDate() + 1)) {
-      const s = iso(day);
-      events.filter(e => occursOn(e.data, s)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''))
-        .forEach(e => { if (out.length < limit && !out.some(o => o.e.id === e.id)) out.push({ e, day: s }); });
-    }
-    return out;
+    for (let i = 0; i < 400; i++, day.setDate(day.getDate() + 1)) if (occursOn(d, iso(day))) return iso(day);
+    return null;
+  }
+  const upcoming = () => events().map(e => ({ e, day: nextDay(e.data) })).filter(o => o.day)
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.e.data.time || '').localeCompare(b.e.data.time || ''));
+  function countdown(day) {
+    const n = dayNumber(day) - dayNumber(today());
+    return n === 0 ? t('today') : n === 1 ? t('tomorrow') : t('inDays', n);
+  }
+  // Age on a birthday, or years of an anniversary.
+  function years(d, day) {
+    const n = +day.slice(0, 4) - +d.date.slice(0, 4);
+    if (!YEARLY.includes(d.type) || d.repeat !== 'yearly' || n < 1) return '';
+    return t(d.type === 'bday' ? 'turns' : 'yearsOf', n);
+  }
+  function eventRow({ e, day }, showCountdown) {
+    const d = e.data;
+    const full = x => fmtDate(x, x.slice(0, 4) === today().slice(0, 4) ? undefined : { day: 'numeric', month: 'short', year: 'numeric' });
+    const when = [showCountdown ? full(day) : t(d.type), d.time, d.end ? '→ ' + full(d.end) : '', years(d, day), d.place].filter(Boolean).join(' · ');
+    return `<div class="todo"><span class="mark" aria-hidden="true">${emoji(d.type)}</span>
+      <button class="grow" data-act="${e.auto || 'editEvent'}" data-id="${e.id}"><span>${esc(d.title)}</span><span class="muted">${esc(when)}</span>${!showCountdown && d.memo ? `<span class="muted">${esc(d.memo)}</span>` : ''}</button>
+      ${showCountdown ? `<span class="pill">${countdown(day)}</span>` : `<button class="x" data-act="ics" data-id="${e.id}" aria-label="${t('addToPhone')}" title="${t('addToPhone')}">⤓</button>`}</div>`;
   }
   function downloadFile(name, text, type) {
     const a = document.createElement('a');
@@ -192,16 +236,26 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  function exportEvent(item) {
-    const d = item.data, clean = s => s.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
-    const day = d.date.replace(/-/g, '');
-    const next = fromIso(d.date); next.setDate(next.getDate() + 1);
-    const when = d.time
-      ? [`DTSTART:${day}T${d.time.replace(':', '')}00`, 'DURATION:PT1H']
-      : [`DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${iso(next).replace(/-/g, '')}`];
-    const rule = d.repeat && d.repeat !== 'none' ? [`RRULE:FREQ=${d.repeat.toUpperCase()}`] : [];
+  // Calendar file with a reminder the day before; the phone's calendar imports it.
+  function exportEvents(list) {
+    const clean = x => x.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+    const plain = day => day.replace(/-/g, '');
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    downloadFile('kita.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apps Kita//EN', 'BEGIN:VEVENT', `UID:${item.id}@apps-kita`, `DTSTAMP:${stamp}`, ...when, ...rule, `SUMMARY:${clean(d.title)}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'), 'text/calendar');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apps Kita//EN'];
+    for (const item of list) {
+      const d = item.data;
+      const after = fromIso(d.end || d.date); after.setDate(after.getDate() + 1);
+      lines.push('BEGIN:VEVENT', `UID:${item.id}@apps-kita`, `DTSTAMP:${stamp}`);
+      if (d.time && !d.end) lines.push(`DTSTART:${plain(d.date)}T${d.time.replace(':', '')}00`, 'DURATION:PT1H');
+      else lines.push(`DTSTART;VALUE=DATE:${plain(d.date)}`, `DTEND;VALUE=DATE:${plain(iso(after))}`);
+      if (d.repeat && d.repeat !== 'none') lines.push(`RRULE:FREQ=${d.repeat.toUpperCase()}`);
+      lines.push(`SUMMARY:${clean(d.title)}`);
+      if (d.place) lines.push(`LOCATION:${clean(d.place)}`);
+      if (d.memo) lines.push(`DESCRIPTION:${clean(d.memo)}`);
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(d.title)}`, 'TRIGGER:-P1D', 'END:VALARM', 'END:VEVENT');
+    }
+    lines.push('END:VCALENDAR', '');
+    downloadFile('kita.ics', lines.join('\r\n'), 'text/calendar');
   }
 
   // ---------- money ----------
@@ -262,7 +316,7 @@
     const week = Math.floor((dayNumber(day) + 3) / 7);
     const idea = pick(window.IDEAS[(week + Number(localStorage.getItem('kita-idea') || 0)) % window.IDEAS.length]);
     const note = all('note').slice(-1)[0];
-    const soon = upcoming(3);
+    const soon = upcoming().slice(0, 4);
     const todo = all('task').filter(i => !i.data.done).length;
     const month = day.slice(0, 7);
     const spent = all('entry').filter(e => e.data.type === 'expense' && e.data.date.startsWith(month)).reduce((s, e) => s + e.data.amount, 0);
@@ -292,7 +346,7 @@
         ${data.partner && !mine ? `<p class="muted">${t('hidden')}</p>` : ''}
         <div class="split"><span class="muted">${t('streak', streak())}</span><button class="primary small" data-act="answer">${t(mine ? 'editAnswer' : 'answer')}</button></div>`, 'accent', '💬')}
       ${card(t('note'), `${note ? `<p class="big">${esc(note.data.text)}</p><p class="muted">${esc(nameOf(note.created_by))}</p>` : `<p class="muted">${t('noNote')}</p>`}<button data-act="note">${t('writeNote')}</button>`, '', '💌')}
-      ${card(t('comingUp'), soon.length ? soon.map(({ e, day: d }) => `<button class="line" data-act="editEvent" data-id="${e.id}"><span>${esc(e.data.title)}</span><span class="muted">${fmtDate(d)}${e.data.time ? ' · ' + e.data.time : ''}</span></button>`).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${card(t('comingUp'), soon.length ? soon.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
       ${card(t('idea'), `<p class="big">${esc(idea)}</p><div class="split"><button data-act="planIdea" data-id="${esc(idea)}">${t('planIt')}</button><button data-act="nextIdea">${t('another')}</button></div>`, '', '🎈')}
       <div class="tiles">
         <button data-act="tab" data-id="tasks">${icon('tasks')}<b>${t('tasks')}</b><span class="muted">${t('todo', todo)}</span></button>
@@ -337,7 +391,7 @@
   }
 
   function calendarScreen() {
-    const events = all('event'), first = fromIso(shownMonth + '-01');
+    const list = events(), first = fromIso(shownMonth + '-01');
     const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const offset = (first.getDay() + 6) % 7; // weeks start on Monday
     let cells = '';
@@ -345,13 +399,20 @@
     cells += '<span></span>'.repeat(offset);
     for (let n = 1; n <= count; n++) {
       const s = shownMonth + '-' + String(n).padStart(2, '0');
-      const has = events.some(e => occursOn(e.data, s));
-      cells += `<button class="${s === selected ? 'sel' : ''} ${s === today() ? 'now' : ''} ${has ? 'has' : ''}" data-act="pickDay" data-id="${s}">${n}</button>`;
+      const marks = list.filter(e => occursOn(e.data, s));
+      cells += `<button class="${s === selected ? 'sel' : ''} ${s === today() ? 'now' : ''}" data-act="pickDay" data-id="${s}" aria-label="${esc(fmtDate(s) + (marks.length ? ': ' + marks.map(e => e.data.title).join(', ') : ''))}">${n}<small aria-hidden="true">${marks.slice(0, 2).map(e => emoji(e.data.type)).join('')}</small></button>`;
     }
-    const todays = events.filter(e => occursOn(e.data, selected)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''));
+    const onDay = list.filter(e => occursOn(e.data, selected)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''));
+    const next = upcoming();
+    const isKey = o => YEARLY.includes(o.e.data.type) || o.e.data.type === 'keydate';
+    const key = next.filter(isKey), plans = next.filter(o => !isKey(o)).slice(0, 10);
     return `<h1>${t('calendar')}</h1>
-      ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>`)}
-      ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), todays.length ? todays.map(e => `<div class="todo"><button class="grow" data-act="editEvent" data-id="${e.id}"><span>${esc(e.data.title)}</span><span class="muted">${t(e.data.type)}${e.data.time ? ' · ' + e.data.time : ''}</span></button><button class="x" data-act="ics" data-id="${e.id}" aria-label="${t('addToPhone')}" title="${t('addToPhone')}">⤓</button></div>`).join('') : `<p class="muted">${t('noEvents')}</p>`)}
+      <div class="chips quick">${[['bday', 'bday'], ['anniversary', 'anniversary'], ['keydate', 'keydate'], ['date_night', 'newEvent']].map(([type, text]) => `<button data-act="quickEvent" data-id="${type}">${emoji(type)} ${t(text)}</button>`).join('')}</div>
+      ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>${shownMonth !== today().slice(0, 7) || selected !== today() ? `<button data-act="goToday">${t('today')}</button>` : ''}`)}
+      ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (onDay.length ? onDay.map(e => eventRow({ e, day: selected })).join('') : `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="newEvent">+ ${t('addOnDay')}</button>`)}
+      ${card(t('keyDates'), key.length ? key.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('noKeyDates')}</p>`, '', '🎉')}
+      ${card(t('comingUp'), plans.length ? plans.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${list.length ? card('', `<button class="primary" data-act="icsAll">${t('allToPhone')}</button><p class="muted center">${t('remindHint')}</p>`) : ''}
       ${fab('newEvent', t('newEvent'))}`;
   }
 
@@ -486,7 +547,11 @@
     restore(id) { return act(() => store.update(id, { deleted_at: null })); },
     newEvent() { eventForm(); },
     editEvent(id) { eventForm(byId(id)); },
-    ics(id) { exportEvent(byId(id)); },
+    ics(id) { exportEvents(events().filter(e => e.id === id)); },
+    icsAll() { exportEvents(events().filter(e => nextDay(e.data))); },
+    quickEvent(type) { eventForm(null, { type }); },
+    goToday() { selected = today(); shownMonth = selected.slice(0, 7); render(); },
+    partnerDate() { toast(t('partnerDate')); },
     pickDay(id) { selected = id; render(); },
     month(n) { shownMonth = shift(shownMonth, +n); selected = shownMonth === today().slice(0, 7) ? today() : shownMonth + '-01'; render(); },
     moneyMonth(n) { moneyMonth = shift(moneyMonth, +n); render(); },

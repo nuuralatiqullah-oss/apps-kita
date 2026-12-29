@@ -62,7 +62,21 @@ const shots = process.argv[2];
   const download = page.waitForEvent('download');
   await page.locator('[data-act=ics]').first().click();
   assert(fs.readFileSync(await (await download).path(), 'utf8').includes('BEGIN:VEVENT'));
+  // birthdays repeat every year; the anniversary appears by itself
+  await click('quickEvent', 'bday');
+  assert.strictEqual(await page.inputValue('select[name=repeat]'), 'yearly');
+  await page.fill('input[name=title]', 'Mak birthday'); await page.fill('input[name=date]', '1970-12-31'); await save();
+  await has('Mak birthday'); await has('Our anniversary'); await has('Age ');
+  await click('quickEvent', 'date_night'); await page.selectOption('select[name=type]', 'trip');
+  await page.fill('input[name=title]', 'Langkawi'); await page.fill('input[name=date]', '2030-05-01'); await page.fill('input[name=end]', '2030-05-03'); await save();
+  await click('pickDay', '2030-05-02'); await has('Langkawi');
+  await click('goToday');
+  const whole = page.waitForEvent('download'); await click('icsAll');
+  const ics = fs.readFileSync(await (await whole).path(), 'utf8');
+  assert(ics.includes('RRULE:FREQ=YEARLY') && ics.includes('DTSTART;VALUE=DATE:19701231') && ics.includes('DTEND;VALUE=DATE:20300504') && ics.includes('BEGIN:VALARM'));
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot('calendar');
+  if (shots) await page.screenshot({ path: path.join(shots, 'calfull.png'), fullPage: true });
 
   await click('tab', 'money'); await click('startMoney');
   await click('entry', 'income'); await page.fill('input[name=amount]', '3000'); await save();

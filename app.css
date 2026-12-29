@@ -124,3 +124,11 @@ h3 .emo { margin-right: 6px; font-size: 1rem; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- calendar ---------- */
+.grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; line-height: 1.1; }
+.grid small { font-size: .6rem; height: .9rem; white-space: nowrap; }
+.mark { font-size: 1.35rem; flex: none; }
+.pill { background: var(--peach); border-radius: 999px; padding: 3px 10px; font-size: .78rem; white-space: nowrap; flex: none; }
+.quick { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
+.quick button { flex: none; flex-direction: row; gap: 6px; }
