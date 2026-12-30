@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '13'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '14'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -526,7 +526,15 @@
 
   // Let the partner know; never blocks or fails the save itself.
   function tell(ok, type) {
-    if (ok && type && !store.demo && data.partner) store.notify(type).catch(() => {});
+    if (ok && type && !store.demo) {
+      if (!data.partner) toast(t('notLinked'), 7000);
+      else {
+        const name = data.partner.name;
+        store.notify(type)
+          .then(r => toast(t(r && r.sent ? 'partnerTold' : 'partnerNotTold', name), r && r.sent ? 3000 : 7000))
+          .catch(() => toast(t('partnerNotTold', name), 7000));
+      }
+    }
     return ok;
   }
   const backLink = () => `<button data-act="tab" data-id="${backTo}">‹ ${t('back')}</button>`;

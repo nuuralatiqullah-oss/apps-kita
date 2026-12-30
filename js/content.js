@@ -100,6 +100,9 @@ window.TEXT = {
   
   addToList: ['Also add to a list?', 'Tambah juga ke senarai?'], noList: ['No', 'Tidak'], plans: ['Plans', 'Rancangan'],
   emptyList: ['Empty', 'Kosong'], allDone: ['All done', 'Semua selesai'], noItems: ['Nothing here yet. Add the first item above.', 'Belum ada apa-apa. Tambah barang pertama di atas.'],
+  notLinked: ['Saved, but your partner has not joined your space yet. Share the invite code in Profile.', 'Disimpan, tetapi pasangan belum sertai ruang anda. Kongsi kod jemputan di Profil.'],
+  partnerTold: ['Notification sent to {0}', 'Notifikasi dihantar kepada {0}'],
+  partnerNotTold: ['Saved, but no notification reached {0}. Ask them to turn notifications off and on again.', 'Disimpan, tetapi notifikasi tidak sampai kepada {0}. Minta dia matikan dan hidupkan semula notifikasi.'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

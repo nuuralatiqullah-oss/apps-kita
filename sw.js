@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Only this site's own files.
-const CACHE = 'kita-v13';
+const CACHE = 'kita-v14';
 const FILES = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'js/setup.js', 'js/content.js', 'js/store.js', 'js/app.js', 'icons/icon-192.png'];
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let message = {};
   try { message = e.data.json(); } catch (err) { /* empty message */ }
-  e.waitUntil(self.registration.showNotification(message.title || 'Apps Kita', { body: message.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }));
+  e.waitUntil(self.registration.showNotification(message.title || 'Apps Kita', { body: message.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge.png' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
