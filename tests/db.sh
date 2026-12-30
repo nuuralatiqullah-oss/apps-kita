@@ -9,4 +9,5 @@ $RUN $BIN/initdb -D "$DIR/db" -U postgres >/dev/null
 $RUN $BIN/pg_ctl -D "$DIR/db" -o "-k $DIR -c listen_addresses=" -l "$DIR/log" -w start >/dev/null
 trap '$RUN $BIN/pg_ctl -D "$DIR/db" -m immediate stop >/dev/null' EXIT
 psql -q -h "$DIR" -U postgres -v ON_ERROR_STOP=1 \
-  -f tests/stub.sql -f supabase/schema.sql -f tests/rules.sql
+  -f tests/stub.sql -f supabase/schema.sql \
+  -f supabase/update-2.sql -f supabase/update-2.sql -f tests/rules.sql

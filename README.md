@@ -20,6 +20,20 @@ Until `config.js` is filled in, it runs in **demo mode**: data stays on one phon
 6. When both of you are in, turn off **Allow new users to sign up** in the
    Authentication settings so nobody else can register.
 
+## Memories, wish list, password reset and notifications
+
+1. **SQL Editor** → run all of [`supabase/update-2.sql`](supabase/update-2.sql).
+2. **Authentication → URL Configuration**: set **Site URL** to the app's address and add
+   it under **Redirect URLs** too.
+3. Reset emails: Supabase's built-in sender only delivers to members of your Supabase
+   team, and only a few an hour. Invite your partner to the team, or set up your own
+   SMTP under **Authentication → Emails**.
+4. **Edge Functions → Deploy a new function → Via Editor**: name it `push`, paste
+   [`supabase/functions/push/index.ts`](supabase/functions/push/index.ts), deploy, then
+   turn **Verify JWT** off in the function's settings.
+5. In the app: **Profile → Notifications → Turn on**, on each phone. iPhone needs the
+   app added to the home screen first.
+
 ## Install
 
 - Android (Chrome): menu → **Install app**
@@ -36,12 +50,10 @@ Until `config.js` is filled in, it runs in **demo mode**: data stays on one phon
 
 ## Good to know
 
-- There is no "forgot password" screen yet; reset it from the Supabase dashboard
-  or ask for the feature.
 - The app opens offline and shows the last copy; saving needs a connection.
 - A free Supabase project may pause after a period without use; resume it from
   the dashboard.
-- Not in this version: push notifications, drawing, wish lists, home screen widgets.
+- Not in this version: drawing, home screen widgets.
 
 ## Tests
 

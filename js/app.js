@@ -2,6 +2,9 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
+  const VERSION = '7'; // shown in Profile, so you can tell which copy a phone runs
+  // Arriving from a "reset password" email.
+  let recovering = window.KITA_RECOVERY;
 
   // ---------- language ----------
   let lang = localStorage.getItem('kita-lang') || ((navigator.language || '').toLowerCase().startsWith('ms') ? 'ms' : 'en');
@@ -37,7 +40,7 @@
 
   // ---------- state ----------
   let data = null, tab = 'home', openList = null;
-  let calTab = 'month', selected = today(), shownMonth = today().slice(0, 7), moneyMonth = today().slice(0, 7);
+  let wishTab = 'mine', pushOn = false, calTab = 'month', selected = today(), shownMonth = today().slice(0, 7), moneyMonth = today().slice(0, 7);
   let authMode = 'signup';
 
   const all = kind => data.items.filter(i => i.kind === kind && !i.deleted_at);
@@ -58,6 +61,8 @@
       data = await store.load();
       if (!store.demo) localStorage.setItem('kita-cache', JSON.stringify(data));
       const old = data.items.filter(i => i.deleted_at && Date.now() - Date.parse(i.deleted_at) > 7 * 864e5).map(i => i.id);
+      const photos = old.map(byId).filter(i => i.data.path).map(i => i.data.path);
+      if (photos.length) await store.removePhotos(photos);
       if (old.length) { await store.purge(old); data.items = data.items.filter(i => !old.includes(i.id)); }
     } catch (e) {
       console.error(e);
@@ -89,6 +94,7 @@
     if (f.type === 'chips') return `<fieldset><legend>${esc(f.label)}</legend><div class="choices ${f.tiles ? 'tiles4' : ''}">${f.options.map(([val, text, mark], i) => `<label class="choice"><input type="radio" name="${f.name}" value="${esc(val)}" ${String(val) === String(v) || (!f.options.some(o => String(o[0]) === String(v)) && !i) ? 'checked' : ''}><span>${mark ? `<i aria-hidden="true">${mark}</i>` : ''}${esc(text)}</span></label>`).join('')}</div></fieldset>`;
     if (f.type === 'textarea') return `<label>${esc(f.label)}<textarea name="${f.name}" rows="${f.rows || 4}" maxlength="${f.max || 2000}" ${f.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
     if (f.type === 'checkbox') return `<label class="switch"><span>${esc(f.label)}</span><input type="checkbox" role="switch" name="${f.name}" ${v ? 'checked' : ''}></label>`;
+    if (f.type === 'file') return `<label class="pick wide">📷 <span>${esc(f.label)}</span><input type="file" name="${f.name}" accept="image/*"></label>`;
     if (f.type === 'money') return `<label class="amount">${esc(f.label)}<span><b aria-hidden="true">RM</b><input name="${f.name}" inputmode="decimal" placeholder="0.00" maxlength="12" value="${esc(v)}" ${f.required ? 'required' : ''} autocomplete="off"></span></label>`;
     if (f.type === 'more') return `<details ${f.fields.some(x => x.value) ? 'open' : ''}><summary>${t('more')}</summary>${f.fields.map(field).join('')}</details>`;
     return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''} maxlength="${f.max || 120}" ${f.mode ? `inputmode="${f.mode}"` : ''} ${f.hint ? `placeholder="${esc(f.hint)}"` : ''}></label>`;
@@ -104,6 +110,7 @@
   // A message raised while a form is open has to sit above the form.
   sheet.addEventListener('close', () => document.body.appendChild(toastBox));
   sheet.addEventListener('change', e => {
+    if (e.target.type === 'file') { const name = e.target.files[0] && e.target.files[0].name; if (name) e.target.previousElementSibling.textContent = name; return; }
     if (e.target.name !== 'type' || !sheet.querySelector('input[name=end]')) return;
     const repeat = sheet.querySelector(`input[name=repeat][value=${YEARLY.includes(e.target.value) ? 'yearly' : 'none'}]`);
     if (repeat) repeat.checked = true;
@@ -113,7 +120,7 @@
     const form = e.target, values = {};
     for (const el of form.elements) {
       if (!el.name || (el.type === 'radio' && !el.checked)) continue;
-      values[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+      values[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'file' ? el.files[0] : el.value.trim();
     }
     if (form.dataset.busy) return;
     form.dataset.busy = '1';
@@ -367,6 +374,8 @@
       <div class="tiles">
         <button data-act="tab" data-id="tasks">${icon('tasks')}<b>${t('tasks')}</b><span class="muted">${t('todo', todo)}</span></button>
         <button data-act="tab" data-id="money">${icon('money')}<b>${t('money')}</b><span class="muted">${t('spentMonth', rm(spent))}</span></button>
+        <button data-act="tab" data-id="memories"><i aria-hidden="true">📸</i><b>${t('memories')}</b><span class="muted">${t('count', all('memory').length)}</span></button>
+        <button data-act="tab" data-id="wishes"><i aria-hidden="true">🎁</i><b>${t('wishes')}</b><span class="muted">${t('count', all('wish').length)}</span></button>
       </div>`;
   }
 
@@ -467,6 +476,119 @@
       ${card(t('history'), entries.length ? entries.map(e => `<div class="todo"><span class="grow"><span>${esc(describe(e.data))}</span><span class="muted">${fmtDate(e.data.date)} · ${esc(nameOf(e.created_by))}${e.data.memo ? ' · ' + esc(e.data.memo) : ''}</span></span><b class="${e.data.type}">${e.data.type === 'expense' ? '−' : e.data.type === 'income' ? '+' : ''}${rm(e.data.amount)}</b><button class="x" data-act="trash" data-id="${e.id}" aria-label="${t('delete')}">✕</button></div>`).join('') : `<p class="muted">${t('noEntries')}</p>`)}`;
   }
 
+  // Let the partner know; never blocks or fails the save itself.
+  function tell(ok, type) {
+    if (ok && type && !store.demo && data.partner) store.notify(type).catch(() => {});
+    return ok;
+  }
+  const backHome = () => `<button data-act="tab" data-id="home">‹ ${t('back')}</button>`;
+  const needsUpdate = () => (data.needsUpdate ? `<p class="banner">${t('runUpdate')}</p>` : '');
+
+  const MEMORY = { date_night: '☕', trip: '✈️', other: '📸' };
+  function memoryForm(item) {
+    const d = item ? item.data : { date: today(), type: 'date_night' };
+    ask(t(item ? 'editMemory' : 'newMemory'), [
+      { name: 'file', label: t(d.path || d.photo ? 'changePhoto' : 'addPhoto'), type: 'file' },
+      { name: 'type', label: t('type'), type: 'chips', value: d.type, options: Object.keys(MEMORY).map(k => [k, t(k), MEMORY[k]]) },
+      { name: 'title', label: t('title'), value: d.title, required: true, hint: t('memoryHint') },
+      { name: 'date', label: t('date'), type: 'date', value: d.date, required: true },
+      { name: 'place', label: t('place'), value: d.place },
+      { name: 'memo', label: t('memo'), type: 'textarea', rows: 3, value: d.memo, max: 500 }
+    ], async v => {
+      if (!v.title || !v.date) return false;
+      let picture = null;
+      if (v.file) {
+        try { picture = await fit(v.file, store.demo ? 640 : 1280); } catch (e) { toast(t('badPhoto')); return false; }
+      }
+      delete v.file;
+      const ok = await act(async () => {
+        const keep = item ? { path: d.path, photo: d.photo } : {};
+        if (picture) {
+          const saved = await store.uploadPhoto(picture);
+          if (store.demo) keep.photo = saved; else keep.path = saved;
+          if (d.path) await store.removePhotos([d.path]);
+        }
+        const next = Object.assign(keep, v);
+        return item ? store.update(item.id, { data: next }) : store.add('memory', next);
+      });
+      return tell(ok, item ? null : 'memory');
+    }, item && (() => trash(item.id)));
+  }
+  function memoriesScreen() {
+    const list = all('memory').sort((a, b) => b.data.date.localeCompare(a.data.date));
+    let month = '';
+    const cards = list.map(i => {
+      const d = i.data, src = d.photo || (data.urls && data.urls[d.path]);
+      const head = d.date.slice(0, 7) !== month ? `<h2 class="month">${fromIso(d.date).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</h2>` : '';
+      month = d.date.slice(0, 7);
+      return `${head}<button class="card memory" data-act="editMemory" data-id="${i.id}">
+        ${src ? `<img src="${esc(src)}" alt="${esc(d.title)}" loading="lazy">` : ''}
+        <b>${MEMORY[d.type] || MEMORY.other} ${esc(d.title)}</b>
+        <span class="muted">${esc([fmtDate(d.date), d.place, nameOf(i.created_by)].filter(Boolean).join(' · '))}</span>
+        ${d.memo ? `<span>${esc(d.memo)}</span>` : ''}</button>`;
+    }).join('');
+    return `${backHome()}<h1>${t('memories')}</h1>${needsUpdate()}
+      ${cards || empty(t('noMemories'), '📸')}
+      ${fab('newMemory', t('newMemory'))}`;
+  }
+
+  function wishForm(item) {
+    const d = item ? item.data : {};
+    ask(t(item ? 'editWish' : 'newWish'), [
+      { name: 'title', label: t('wishWhat'), value: d.title, required: true },
+      { name: 'price', label: t('price'), type: 'money', value: d.price },
+      { name: 'link', label: t('link'), type: 'url', value: d.link, max: 500, hint: 'https://' },
+      { name: 'memo', label: t('memo'), type: 'textarea', rows: 3, value: d.memo, max: 500 }
+    ], v => (v.title ? act(() => (item ? patch(item, v) : store.add('wish', v))).then(ok => tell(ok, item ? null : 'wish')) : false),
+    item && (() => trash(item.id)));
+  }
+  function wishesScreen() {
+    const me = data.me.user_id, mine = wishTab === 'mine';
+    const list = all('wish').filter(w => (w.created_by === me) === mine);
+    const partnerName = data.partner ? data.partner.name : t('partner');
+    const row = w => {
+      const d = w.data;
+      const claim = !mine && (data.claims || []).find(c => c.wish_id === w.id);
+      const price = toSen(d.price);
+      return `<section class="card">
+        <p class="big">🎁 ${esc(d.title)}</p>
+        ${price > 0 ? `<p>${rm(price)}</p>` : ''}
+        ${d.memo ? `<p class="muted">${esc(d.memo)}</p>` : ''}
+        ${/^https?:\/\//i.test(d.link || '') ? `<p><a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">${t('openLink')} ↗</a></p>` : ''}
+        ${mine ? `<button data-act="editWish" data-id="${w.id}">${t('edit')}</button>`
+          : claim ? `<button class="primary" data-act="unclaim" data-id="${w.id}">✓ ${t('claimed')}</button>`
+          : `<button data-act="claim" data-id="${w.id}">🤫 ${t('claim')}</button>`}</section>`;
+    };
+    return `${backHome()}<h1>${t('wishes')}</h1>${needsUpdate()}
+      <div class="tabs two" role="tablist">${[['mine', t('myWishes'), '🙋'], ['theirs', t('theirWishes', partnerName), '💝']].map(([id, text, mark]) => `<button role="tab" aria-selected="${wishTab === id}" data-act="wishTab" data-id="${id}"><i aria-hidden="true">${mark}</i>${esc(text)}</button>`).join('')}</div>
+      ${mine ? '' : `<p class="muted center">${t('claimHint')}</p>`}
+      ${list.length ? list.map(row).join('') : empty(t(mine ? 'noWishes' : 'noTheirWishes'), '🎁')}
+      ${mine ? fab('newWish', t('newWish')) : ''}`;
+  }
+
+  // ---------- notifications ----------
+  const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function subscription() {
+    if (!canPush()) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  const keyBytes = key => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  function notifyCard() {
+    if (store.demo) return '';
+    const body = !canPush() ? `<p class="muted">${t('pushInstall')}</p>`
+      : pushOn ? `<p>✓ ${t('pushIsOn')}</p><button data-act="testPush">${t('pushTest')}</button><button class="danger" data-act="pushOff">${t('pushTurnOff')}</button>`
+      : `<p class="muted">${t('pushWhat')}</p><button class="primary" data-act="pushOn">${t('pushTurnOn')}</button>`;
+    return card(t('notifications'), body, '', '🔔');
+  }
+
+  function recoveryScreen() {
+    nav.hidden = true;
+    app.innerHTML = `<div class="auth"><h1>${t('newPassword')}</h1><form id="recover">
+      <label>${t('password')}<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="primary">${t('save')}</button></form></div>`;
+  }
+
   function profileScreen() {
     const gone = data.items.filter(i => i.deleted_at);
     const title = i => i.data.title || i.data.name || i.data.text || i.data.memo || (i.data.key && t(i.data.key)) || (i.data.amount && rm(i.data.amount)) || i.kind;
@@ -476,11 +598,13 @@
         <p class="big">${esc(data.me.name)}</p><p class="muted">${t('birthday')}: ${data.me.birthday ? fmtDate(data.me.birthday, { dateStyle: 'medium' }) : '—'}</p>
         <p class="muted">${t('partnerIs')}: ${p ? esc(p.name) + (p.birthday ? ' · ' + fmtDate(p.birthday, { day: 'numeric', month: 'long' }) : '') : t('notJoined')}</p>
         <button data-act="editProfile">${t('editProfile')}</button><button data-act="since">${t('togetherSince')}: ${data.couple.together_since ? fmtDate(data.couple.together_since, { dateStyle: 'medium' }) : '—'}</button>`)}
+      ${notifyCard()}
       ${card(t('language'), `<div class="split"><button class="${lang === 'en' ? 'primary small' : ''}" data-act="lang" data-id="en">English</button><button class="${lang === 'ms' ? 'primary small' : ''}" data-act="lang" data-id="ms">Bahasa Melayu</button></div>`)}
       ${card(t('appearance'), themeCard(), '', '🎨')}
       ${card(t('install'), `<p class="muted">${t('installAndroid')}</p><p class="muted">${t('installIos')}</p>`)}
       ${card(t('trash'), gone.length ? gone.map(i => `<div class="line"><span>${esc(title(i))}</span><button data-act="restore" data-id="${i.id}">${t('restore')}</button></div>`).join('') : `<p class="muted">${t('empty')}</p>`)}
-      ${card('', `<button data-act="refresh">⟳ ${t('refresh')}</button><button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}`;
+      ${card('', `<button data-act="refresh">⟳ ${t('refresh')}</button>${store.demo ? '' : `<button data-act="changePassword">🔑 ${t('changePassword')}</button>`}<button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}
+      <p class="muted center">Apps Kita · ${t('version', VERSION)}</p>`;
   }
 
   function authScreen() {
@@ -493,22 +617,24 @@
         <label>${t('password')}<span class="pw"><input name="password" type="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"><button type="button" data-act="showPassword" aria-label="${t('show')}">👁️</button></span></label>`}
         <button class="primary">${t(store.demo ? 'tryDemo' : signup ? 'signUp' : 'signIn')}</button>
       </form>
-      ${store.demo ? `<p class="banner">${t('demoNote')}</p>` : `<button data-act="authMode">${t(signup ? 'haveAccount' : 'newHere')}</button>`}
+      ${store.demo ? `<p class="banner">${t('demoNote')}</p>` : `<button data-act="authMode">${t(signup ? 'haveAccount' : 'newHere')}</button>${signup ? '' : `<button data-act="forgot">${t('forgot')}</button>`}`}
       <div class="split"><button data-act="lang" data-id="en">English</button><button data-act="lang" data-id="ms">Bahasa Melayu</button></div>${themeCard()}</div>`;
   }
 
-  const SCREENS = { home: homeScreen, tasks: tasksScreen, lists: listsScreen, calendar: calendarScreen, money: moneyScreen, profile: profileScreen };
+  const NAV = ['home', 'tasks', 'lists', 'calendar', 'money', 'profile'];
+  const SCREENS = { memories: memoriesScreen, wishes: wishesScreen, home: homeScreen, tasks: tasksScreen, lists: listsScreen, calendar: calendarScreen, money: moneyScreen, profile: profileScreen };
 
   function render() {
     document.documentElement.lang = lang;
+    if (recovering) return recoveryScreen();
     if (!data) return authScreen();
     nav.hidden = false;
-    nav.innerHTML = Object.keys(SCREENS).map(k => `<button data-act="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(k)}<span>${t(k)}</span></button>`).join('');
+    nav.innerHTML = NAV.map(k => `<button data-act="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(k)}<span>${t(k)}</span></button>`).join('');
     // Keep whatever is half-typed when the partner's change arrives.
     const input = $('#addItem input');
     const typed = input ? { value: input.value, focus: document.activeElement === input, list: openList } : null;
     app.innerHTML = SCREENS[tab]();
-    const screen = tab + (openList || '') + (tab === 'calendar' ? calTab : '');
+    const screen = tab + (openList || '') + (tab === 'calendar' ? calTab : tab === 'wishes' ? wishTab : '');
     app.classList.toggle('enter', screen !== render.last);
     render.last = screen;
     const again = $('#addItem input');
@@ -558,11 +684,11 @@
     answer() {
       const day = today(), mine = myAnswer(day);
       ask(question(day), [{ name: 'body', label: t('answer'), type: 'textarea', value: mine && mine.body, required: true }],
-        v => (v.body ? act(() => store.answer(day, v.body)) : false));
+        v => (v.body ? act(() => store.answer(day, v.body)).then(ok => tell(ok, mine ? null : 'answer')) : false));
     },
     note() {
       ask(t('writeNote'), [{ name: 'text', label: t('note'), type: 'textarea', required: true, max: 300 }],
-        v => (v.text ? act(() => store.add('note', v)) : false));
+        v => (v.text ? act(() => store.add('note', v)).then(ok => tell(ok, 'note')) : false));
     },
     nextIdea() { localStorage.setItem('kita-idea', Number(localStorage.getItem('kita-idea') || 0) + 1); render(); },
     planIdea(title) { selected = today(); eventForm(null, { title }); },
@@ -584,6 +710,49 @@
     ics(id) { exportEvents(events().filter(e => e.id === id)); },
     icsAll() { exportEvents(events().filter(e => nextDay(e.data))); },
     removePhoto() { if (confirm(t('sure'))) return savePhoto(null); },
+    newMemory() { memoryForm(); },
+    editMemory(id) { memoryForm(byId(id)); },
+    newWish() { wishForm(); },
+    editWish(id) { wishForm(byId(id)); },
+    wishTab(id) { wishTab = id; render(); },
+    claim(id) { return act(() => store.claim(id)); },
+    unclaim(id) { return act(() => store.unclaim(id)); },
+    forgot() {
+      ask(t('forgot'), [{ name: 'email', label: t('email'), type: 'email', required: true }], async v => {
+        try { await store.resetPassword(v.email); } catch (e) { toast(e.message, 6000); return false; }
+        sheet.close();
+        toast(t('resetSent'), 8000);
+      });
+    },
+    changePassword() {
+      ask(t('changePassword'), [{ name: 'password', label: t('password'), type: 'password', required: true }], async v => {
+        if (v.password.length < 8) { toast(t('shortPassword')); return false; }
+        try { await store.changePassword(v.password); } catch (e) { toast(e.message, 6000); return false; }
+        sheet.close();
+        toast('✓ ' + t('saved'));
+      });
+    },
+    async pushOn() {
+      try {
+        if (await Notification.requestPermission() !== 'granted') return toast(t('pushBlocked'), 6000);
+        const reg = await navigator.serviceWorker.ready;
+        const key = await store.pushKey();
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+        await store.savePush(sub.toJSON(), lang);
+        pushOn = true;
+        render();
+      } catch (e) { console.error(e); toast(t('pushSetup'), 7000); }
+    },
+    async pushOff() {
+      const sub = await subscription();
+      if (sub) { await store.dropPush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+      pushOn = false;
+      render();
+    },
+    async testPush() {
+      try { toast(t((await store.notify('test')).sent ? 'pushSent' : 'pushSetup'), 6000); }
+      catch (e) { toast(t('pushSetup'), 7000); }
+    },
     calTab(id) { calTab = id; render(); },
     quickEvent(type) { eventForm(null, { type }); },
     goToday() { selected = today(); shownMonth = selected.slice(0, 7); render(); },
@@ -609,6 +778,7 @@
     export() { downloadFile('apps-kita-data.json', JSON.stringify(data, null, 2), 'application/json'); },
     async signOut() {
       if (!confirm(t('sure'))) return;
+      if (pushOn) await ACTIONS.pushOff();
       await store.signOut();
       localStorage.removeItem('kita-cache');
       data = null; tab = 'home'; openList = null; authMode = 'signin';
@@ -626,6 +796,20 @@
   });
 
   // Cut a square from the middle and shrink it, so it stays small to store and sync.
+  async function fit(file, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.8);
+    } finally { URL.revokeObjectURL(url); }
+  }
   async function shrink(file) {
     const url = URL.createObjectURL(file);
     try {
@@ -663,6 +847,14 @@
         if (!await act(() => store.add('listitem', { list, text }))) form.text.value = text;
         const input = $('#addItem input'); if (input) input.focus();
       }
+    } else if (form.id === 'recover') {
+      try {
+        await store.changePassword(form.password.value);
+        recovering = false;
+        history.replaceState(null, '', location.pathname);
+        await boot();
+        toast('✓ ' + t('saved'));
+      } catch (err) { toast(err.message, 6000); }
     } else if (form.id === 'auth') {
       try {
         const v = Object.fromEntries(new FormData(form));
@@ -681,6 +873,7 @@
     if (!await store.session()) return render();
     await refresh();
     store.onChange(refresh);
+    if (!store.demo) subscription().then(sub => { if (sub && Notification.permission === 'granted') { pushOn = true; render(); } }).catch(() => {});
   }
   // Pick up the partner's changes when the app comes back to the front.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && data && !sheet.open) refresh(); });

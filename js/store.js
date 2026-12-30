@@ -17,7 +17,7 @@
       async signOut() { localStorage.removeItem(KEY); },
       async load() {
         const db = read();
-        return { me: db.me, partner: null, couple: db.couple, items: db.items, answers: db.answers };
+        return { me: db.me, partner: null, couple: db.couple, items: db.items, answers: db.answers, claims: [], urls: {} };
       },
       async updateProfile(patch) { edit(db => Object.assign(db.me, patch)); },
       async updateCouple(patch) { edit(db => Object.assign(db.couple, patch)); },
@@ -28,6 +28,10 @@
       },
       async update(id, patch) { edit(db => Object.assign(db.items.find(i => i.id === id) || {}, patch)); },
       async purge(ids) { edit(db => { db.items = db.items.filter(i => !ids.includes(i.id)); }); },
+      async uploadPhoto(dataUrl) { return dataUrl; },
+      async removePhotos() {},
+      async claim() {},
+      async unclaim() {},
       async answer(day, body) {
         edit(db => {
           db.answers = db.answers.filter(a => a.day !== day);
@@ -42,6 +46,16 @@
     const sb = window.supabase.createClient(url, key);
     const must = ({ data, error }) => { if (error) throw error; return data; };
     let myId = null, coupleId = null, channel = null;
+    const signed = {}; // photo path -> { url, until }
+    async function photoUrls(paths) {
+      const need = paths.filter(p => !signed[p] || signed[p].until < Date.now());
+      if (need.length) {
+        const { data } = await sb.storage.from('memories').createSignedUrls(need, 3600);
+        for (const f of data || []) if (f.signedUrl) signed[f.path] = { url: f.signedUrl, until: Date.now() + 3000e3 };
+      }
+      return Object.fromEntries(paths.filter(p => signed[p]).map(p => [p, signed[p].url]));
+    }
+    const push = body => sb.functions.invoke('push', { body }).then(must);
     return {
       demo: false,
       async session() {
@@ -73,7 +87,12 @@
           sb.from('answers').select('*').order('day', { ascending: false }).limit(800)
         ]).then(results => results.map(must));
         coupleId = couples[0].id;
+        // Missing until supabase/update-2.sql has been run.
+        const claims = await sb.from('wish_claims').select('*');
         return {
+          needsUpdate: !!claims.error,
+          claims: claims.data || [],
+          urls: await photoUrls(items.filter(i => i.kind === 'memory' && i.data.path).map(i => i.data.path)).catch(() => ({})),
           me: profiles.find(p => p.user_id === myId),
           partner: profiles.find(p => p.user_id !== myId) || null,
           couple: couples[0],
@@ -88,6 +107,24 @@
       },
       async update(id, patch) { must(await sb.from('items').update(patch).eq('id', id)); },
       async purge(ids) { must(await sb.from('items').delete().in('id', ids)); },
+      async uploadPhoto(dataUrl) {
+        const path = `${myId}/${uid()}.jpg`;
+        const blob = await (await fetch(dataUrl)).blob();
+        must(await sb.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg' }));
+        return path;
+      },
+      async removePhotos(paths) { must(await sb.storage.from('memories').remove(paths)); },
+      async claim(wishId) { must(await sb.from('wish_claims').insert({ wish_id: wishId })); },
+      async unclaim(wishId) { must(await sb.from('wish_claims').delete().eq('wish_id', wishId)); },
+      async resetPassword(email) { must(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
+      async changePassword(password) { must(await sb.auth.updateUser({ password })); },
+      async pushKey() { return (await push({ type: 'key' })).key; },
+      async savePush(sub, lang) {
+        must(await sb.from('push_subs').delete().eq('endpoint', sub.endpoint));
+        must(await sb.from('push_subs').insert({ endpoint: sub.endpoint, sub, lang }));
+      },
+      async dropPush(endpoint) { must(await sb.from('push_subs').delete().eq('endpoint', endpoint)); },
+      async notify(type) { return push({ type }); },
       async answer(day, body) {
         // Update first: the column grants do not allow a plain upsert.
         const changed = must(await sb.from('answers').update({ body })

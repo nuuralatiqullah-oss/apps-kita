@@ -43,11 +43,29 @@ select check_that((select photo is null from profiles where user_id <> auth.uid(
 select refused('update profiles set photo = ''https://example.com/x.png'' where user_id = auth.uid()', 'a photo cannot be a web address');
 select refused('update profiles set couple_id = gen_random_uuid() where user_id = auth.uid()', 'cannot switch space by hand');
 
+-- wishes: A's wish, B reserves it, A must not find out
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+insert into items (couple_id, kind, data) values (my_couple(), 'wish', '{"title":"watch"}');
+insert into storage.objects values ('memories', auth.uid() || '/a.jpg');
+insert into push_subs (endpoint, sub) values ('e1', '{}');
+select refused('insert into wish_claims (wish_id) select id from items where kind = ''wish''', 'cannot reserve your own wish');
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+insert into wish_claims (wish_id) select id from items where kind = 'wish';
+select check_that((select count(*) = 1 from wish_claims), 'partner can reserve a wish and see it');
+select check_that((select count(*) = 1 from storage.objects), 'partner can open the other''s memory photo');
+select check_that((select count(*) = 0 from push_subs), 'cannot see partner''s phone registration');
+select refused('insert into storage.objects values (''memories'', ''00000000-0000-0000-0000-00000000000a/x.jpg'')', 'cannot upload into partner''s folder');
+select refused('select * from push_keys', 'signing keys are not readable');
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+select check_that((select count(*) = 0 from wish_claims), 'the wish owner cannot see who reserved it');
+
 -- C is a stranger
 set test.uid = '00000000-0000-0000-0000-00000000000c';
 select ensure_profile('C');
 select check_that((select count(*) = 0 from items), 'stranger sees no items');
 select check_that((select count(*) = 0 from answers), 'stranger sees no answers');
+select check_that((select count(*) = 0 from storage.objects), 'stranger sees no photos');
+select check_that((select count(*) = 0 from wish_claims), 'stranger sees no reservations');
 select check_that((select count(*) = 1 from profiles), 'stranger sees only themselves');
 select refused(format('select join_couple(%L)', :'code'), 'a third person cannot join');
 select refused('select join_couple(''NOPE0000'')', 'a wrong code is refused');
@@ -56,7 +74,7 @@ select refused(format('insert into items (couple_id, kind, data) select couple_i
 update items set data = '{"title":"hacked"}';
 delete from items;
 reset role;
-select check_that((select count(*) = 2 from items where data->>'title' in ('a','b')), 'stranger cannot change or delete items');
+select check_that((select count(*) = 3 from items where data->>'title' in ('a','b','watch')), 'stranger cannot change or delete items');
 set role anon;
 select refused('select * from items', 'signed-out visitors get nothing');
 select refused('select ensure_profile(''x'')', 'signed-out visitors cannot create a space');

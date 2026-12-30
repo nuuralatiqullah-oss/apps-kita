@@ -1,5 +1,6 @@
 // Runs before the page is drawn.
 (function () {
+  window.KITA_RECOVERY = /type=recovery/.test(location.hash);
   // iPhone zooms in when a text box is tapped. maximum-scale stops that; iOS
   // still allows pinch zoom. Not applied on Android, where it would block it.
   if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {

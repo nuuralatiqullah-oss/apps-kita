@@ -179,3 +179,11 @@ summary { cursor: pointer; padding: 12px 0 4px; font-weight: 600; color: var(--m
 label.pick { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 18px; border-radius: 14px; background: var(--soft); color: var(--text); font-size: 1rem; cursor: pointer; position: relative; }
 .pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
 .pick:focus-within { outline: 3px solid var(--coral); }
+
+.tabs.two { grid-template-columns: 1fr 1fr; }
+.tiles i { font-style: normal; font-size: 1.5rem; }
+.memory { display: flex; flex-direction: column; align-items: stretch; gap: 4px; overflow-wrap: anywhere; }
+.memory img { width: calc(100% + 32px); margin: -16px -16px 8px; max-height: 420px; object-fit: cover; border-radius: 20px 20px 0 0; }
+.month { margin: 14px 4px 8px; font-size: 1rem; color: var(--muted); }
+label.pick.wide { display: flex; justify-content: center; gap: 8px; margin: 12px 0; overflow-wrap: anywhere; }
+a { color: var(--main); }

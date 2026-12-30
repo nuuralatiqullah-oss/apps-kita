@@ -93,7 +93,19 @@ const shots = process.argv[2];
   await has('RM2,987.50');
   await shot('money');
 
-  await click('tab', 'profile'); await has('Recently deleted');
+  await click('tab', 'home'); await click('tab', 'memories'); await click('newMemory');
+  const snap = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#58a'; g.fillRect(0, 0, 800, 500); g.fillStyle = '#fb7'; g.fillRect(0, 320, 800, 180); return c.toDataURL('image/png').split(',')[1]; });
+  await page.setInputFiles('dialog input[type=file]', { name: 'sea.png', mimeType: 'image/png', buffer: Buffer.from(snap, 'base64') });
+  await page.fill('input[name=title]', 'Sunset in Melaka'); await save();
+  await has('Sunset in Melaka'); await page.waitForSelector('.memory img');
+  await shot('memories');
+  await click('tab', 'home'); await click('tab', 'wishes'); await click('newWish');
+  await page.fill('input[name=title]', 'Running shoes'); await page.fill('input[name=price]', '250');
+  await page.fill('input[name=link]', 'https://example.com/shoes'); await save();
+  await has('Running shoes'); await has('RM250.00'); await shot('wishes');
+  await click('wishTab', 'theirs'); await has('has not added a wish');
+
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 7');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();
