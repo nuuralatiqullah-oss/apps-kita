@@ -27,6 +27,7 @@ const shots = process.argv[2];
   page.on('dialog', d => d.accept());
   const click = (act, id) => page.click(`[data-act="${act}"]${id ? `[data-id="${id}"]` : ''}`);
   const save = async () => { await page.click('dialog button[type=submit]'); await page.waitForSelector('dialog[open]', { state: 'detached' }); };
+  const choose = (name, value) => page.click(`label.choice:has(input[name=${name}][value=${value}])`);
   const has = async text => assert((await page.textContent('#app')).includes(text), 'missing: ' + text);
   const shot = async name => shots && await page.waitForTimeout(3800) === undefined && page.screenshot({ path: path.join(shots, name + '.png') });
 
@@ -45,7 +46,7 @@ const shots = process.argv[2];
 
   await click('tab', 'tasks'); await click('newTask');
   await page.fill('input[name=title]', 'Pay water bill');
-  await page.selectOption('select[name=repeat]', 'monthly'); await save();
+  await choose('repeat', 'monthly'); await save();
   await click('toggleTask');
   assert.strictEqual(await page.locator('.todo').count(), 2, 'repeating task makes the next one');
   assert.strictEqual(await page.locator('.todo.ticked').count(), 1);
@@ -57,18 +58,22 @@ const shots = process.argv[2];
   await click('trash'); assert.strictEqual(await page.locator('.todo').count(), 0);
 
   await click('tab', 'calendar'); await click('newEvent');
-  await page.fill('input[name=title]', 'Anniversary dinner'); await page.fill('input[name=time]', '20:00'); await save();
+  await page.fill('input[name=title]', 'Anniversary dinner'); await page.click('summary'); await page.fill('input[name=time]', '20:00'); await save();
   await has('Anniversary dinner');
   const download = page.waitForEvent('download');
   await page.locator('[data-act=ics]').first().click();
   assert(fs.readFileSync(await (await download).path(), 'utf8').includes('BEGIN:VEVENT'));
   // birthdays repeat every year; the anniversary appears by itself
-  await click('quickEvent', 'bday');
-  assert.strictEqual(await page.inputValue('select[name=repeat]'), 'yearly');
+  await click('calTab', 'bday'); await click('quickEvent', 'bday');
+  assert(await page.isChecked('input[name=repeat][value=yearly]'));
+  await shot('form');
   await page.fill('input[name=title]', 'Mak birthday'); await page.fill('input[name=date]', '1970-12-31'); await save();
-  await has('Mak birthday'); await has('Our anniversary'); await has('Age ');
-  await click('quickEvent', 'date_night'); await page.selectOption('select[name=type]', 'trip');
-  await page.fill('input[name=title]', 'Langkawi'); await page.fill('input[name=date]', '2030-05-01'); await page.fill('input[name=end]', '2030-05-03'); await save();
+  await has('Mak birthday'); await has('Age ');
+  await shot('birthdays');
+  await click('calTab', 'anniversary'); await has('Our anniversary');
+  await click('calTab', 'month');
+  await click('newEvent'); await choose('type', 'trip');
+  await page.fill('input[name=title]', 'Langkawi'); await page.fill('input[name=date]', '2030-05-01'); await page.click('summary'); await page.fill('input[name=end]', '2030-05-03'); await save();
   await click('pickDay', '2030-05-02'); await has('Langkawi');
   await click('goToday');
   const whole = page.waitForEvent('download'); await click('icsAll');
@@ -87,6 +92,16 @@ const shots = process.argv[2];
   await shot('money');
 
   await click('tab', 'profile'); await has('Recently deleted');
+  const picture = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+    const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.setInputFiles('#photo', { name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') });
+  await page.waitForSelector('.photo img');
+  assert.deepStrictEqual(await page.$eval('.photo img', i => [i.naturalWidth, i.naturalHeight]), [320, 320]);
+  await shot('profile');
+  await click('tab', 'home'); await page.waitForSelector('.pair img'); await click('tab', 'profile');
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
   await click('theme', 'dark'); assert.strictEqual(await theme(), 'dark');
   await click('theme', 'light'); assert.strictEqual(await theme(), 'light');

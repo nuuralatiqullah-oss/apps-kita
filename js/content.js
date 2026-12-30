@@ -67,6 +67,15 @@ window.TEXT = {
   addOnDay: ['Add on this day', 'Tambah pada hari ini'], allToPhone: ['Add all to phone calendar', 'Tambah semua ke kalendar telefon'],
   remindHint: ['Your phone calendar will remind you one day before.', 'Kalendar telefon akan ingatkan sehari sebelum.'],
   partnerDate: ['Your partner sets this in their Profile.', 'Pasangan anda tetapkan ini di Profil mereka.'],
+  more: ['More details', 'Butiran lanjut'], titleHint: ['e.g. Mak birthday', 'cth. Hari lahir Mak'],
+  tabMonth: ['Month', 'Bulan'], tabBirthdays: ['Birthdays', 'Hari lahir'], tabAnniversary: ['Anniversary', 'Ulang tahun'], tabImportant: ['Important', 'Penting'],
+  addBirthday: ['Add birthday', 'Tambah hari lahir'], addAnniversary: ['Add anniversary', 'Tambah ulang tahun'], addImportant: ['Add important date', 'Tambah tarikh penting'],
+  noBirthdays: ['No birthdays yet. Add family and friends.', 'Belum ada hari lahir. Tambah keluarga dan kawan.'],
+  noAnniversaries: ['No anniversaries yet.', 'Belum ada ulang tahun.'], noImportant: ['No important dates yet: road tax, passport, insurance.', 'Belum ada tarikh penting: cukai jalan, pasport, insurans.'],
+  passed: ['Passed', 'Sudah lepas'],
+  addPhoto: ['Add photo', 'Tambah gambar'], changePhoto: ['Change photo', 'Tukar gambar'], removePhoto: ['Remove photo', 'Buang gambar'],
+  badPhoto: ['Could not read that picture.', 'Gambar itu tidak dapat dibaca.'],
+  photoSetup: ['One more setup step: run supabase/add-photo.sql in Supabase.', 'Satu langkah lagi: jalankan supabase/add-photo.sql di Supabase.'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

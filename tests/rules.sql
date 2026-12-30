@@ -36,6 +36,11 @@ select check_that((select count(*) = 2 from answers), 'answering reveals the par
 update answers set body = 'B edited' where user_id = auth.uid() and day = '2026-01-01';
 update answers set body = 'hacked' where user_id <> auth.uid();
 select check_that((select body = 'from A' from answers where user_id <> auth.uid()), 'cannot edit partner''s answer');
+update profiles set photo = 'data:image/jpeg;base64,AA' where user_id = auth.uid();
+select check_that((select photo is not null from profiles where user_id = auth.uid()), 'can set own photo');
+update profiles set photo = 'data:image/jpeg;base64,BB' where user_id <> auth.uid();
+select check_that((select photo is null from profiles where user_id <> auth.uid()), 'cannot change partner''s photo');
+select refused('update profiles set photo = ''https://example.com/x.png'' where user_id = auth.uid()', 'a photo cannot be a web address');
 select refused('update profiles set couple_id = gen_random_uuid() where user_id = auth.uid()', 'cannot switch space by hand');
 
 -- C is a stranger

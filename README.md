@@ -10,6 +10,7 @@ Until `config.js` is filled in, it runs in **demo mode**: data stays on one phon
 
 1. Create a free project at <https://supabase.com> (region: Singapore).
 2. **SQL Editor** → paste all of [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
+   (Set up before profile photos existed? Run `supabase/add-photo.sql` once.)
 3. **Authentication → Sign In / Providers → Email**: turn **Confirm email** off.
 4. **Project Settings → API**: copy the Project URL and the `anon` (or
    `publishable`) key into [`config.js`](config.js) and commit. Never use the

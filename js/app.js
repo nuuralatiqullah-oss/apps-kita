@@ -37,7 +37,7 @@
 
   // ---------- state ----------
   let data = null, tab = 'home', openList = null;
-  let selected = today(), shownMonth = today().slice(0, 7), moneyMonth = today().slice(0, 7);
+  let calTab = 'month', selected = today(), shownMonth = today().slice(0, 7), moneyMonth = today().slice(0, 7);
   let authMode = 'signup';
 
   const all = kind => data.items.filter(i => i.kind === kind && !i.deleted_at);
@@ -45,6 +45,7 @@
   const nameOf = id => (data.me.user_id === id ? data.me.name : data.partner && data.partner.user_id === id ? data.partner.name : t('partner'));
 
   function toast(msg, ms) {
+    (sheet.open ? sheet : document.body).appendChild(toastBox);
     toastBox.textContent = msg;
     toastBox.classList.add('on');
     clearTimeout(toast.timer);
@@ -85,27 +86,35 @@
   let submitSheet = null, removeSheet = null;
   function field(f) {
     const v = f.value == null ? '' : f.value;
-    if (f.type === 'select') return `<label>${esc(f.label)}<select name="${f.name}">${f.options.map(([val, text]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
-    if (f.type === 'textarea') return `<label>${esc(f.label)}<textarea name="${f.name}" rows="4" maxlength="${f.max || 2000}" ${f.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
-    if (f.type === 'checkbox') return `<label class="row"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
-    return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''} maxlength="${f.max || 120}" ${f.mode ? `inputmode="${f.mode}"` : ''}></label>`;
+    if (f.type === 'chips') return `<fieldset><legend>${esc(f.label)}</legend><div class="choices ${f.tiles ? 'tiles4' : ''}">${f.options.map(([val, text, mark], i) => `<label class="choice"><input type="radio" name="${f.name}" value="${esc(val)}" ${String(val) === String(v) || (!f.options.some(o => String(o[0]) === String(v)) && !i) ? 'checked' : ''}><span>${mark ? `<i aria-hidden="true">${mark}</i>` : ''}${esc(text)}</span></label>`).join('')}</div></fieldset>`;
+    if (f.type === 'textarea') return `<label>${esc(f.label)}<textarea name="${f.name}" rows="${f.rows || 4}" maxlength="${f.max || 2000}" ${f.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
+    if (f.type === 'checkbox') return `<label class="switch"><span>${esc(f.label)}</span><input type="checkbox" role="switch" name="${f.name}" ${v ? 'checked' : ''}></label>`;
+    if (f.type === 'money') return `<label class="amount">${esc(f.label)}<span><b aria-hidden="true">RM</b><input name="${f.name}" inputmode="decimal" placeholder="0.00" maxlength="12" value="${esc(v)}" ${f.required ? 'required' : ''} autocomplete="off"></span></label>`;
+    if (f.type === 'more') return `<details ${f.fields.some(x => x.value) ? 'open' : ''}><summary>${t('more')}</summary>${f.fields.map(field).join('')}</details>`;
+    return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''} maxlength="${f.max || 120}" ${f.mode ? `inputmode="${f.mode}"` : ''} ${f.hint ? `placeholder="${esc(f.hint)}"` : ''}></label>`;
   }
   function ask(title, fields, onSave, onRemove) {
     submitSheet = onSave; removeSheet = onRemove || null;
-    sheet.innerHTML = `<form><h2>${esc(title)}</h2>${fields.map(field).join('')}
-      <button class="primary" type="submit">${t('save')}</button>
-      <div class="split">${onRemove ? `<button type="button" class="danger" data-act="sheetDelete">${t('delete')}</button>` : '<span></span>'}
-      <button type="button" data-act="closeSheet">${t('cancel')}</button></div></form>`;
+    sheet.innerHTML = `<form><header><h2 tabindex="-1" autofocus>${esc(title)}</h2><button type="button" class="round" data-act="closeSheet" aria-label="${t('cancel')}">✕</button></header>
+      ${fields.map(field).join('')}
+      <footer>${onRemove ? `<button type="button" class="danger" data-act="sheetDelete">🗑️ ${t('delete')}</button>` : ''}<button class="primary" type="submit">${t('save')}</button></footer></form>`;
     sheet.showModal();
+    sheet.scrollTop = 0;
   }
+  // A message raised while a form is open has to sit above the form.
+  sheet.addEventListener('close', () => document.body.appendChild(toastBox));
   sheet.addEventListener('change', e => {
-    const repeat = sheet.querySelector('select[name=repeat]');
-    if (e.target.name === 'type' && repeat && sheet.querySelector('input[name=end]')) repeat.value = YEARLY.includes(e.target.value) ? 'yearly' : 'none';
+    if (e.target.name !== 'type' || !sheet.querySelector('input[name=end]')) return;
+    const repeat = sheet.querySelector(`input[name=repeat][value=${YEARLY.includes(e.target.value) ? 'yearly' : 'none'}]`);
+    if (repeat) repeat.checked = true;
   });
   sheet.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.target, values = {};
-    for (const el of form.elements) if (el.name) values[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    for (const el of form.elements) {
+      if (!el.name || (el.type === 'radio' && !el.checked)) continue;
+      values[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    }
     if (form.dataset.busy) return;
     form.dataset.busy = '1';
     const ok = await submitSheet(values);
@@ -123,9 +132,9 @@
     const d = item ? item.data : { who: 'both', repeat: 'none' };
     ask(t(item ? 'editTask' : 'newTask'), [
       { name: 'title', label: t('what'), value: d.title, required: true, max: 300 },
-      { name: 'who', label: t('who'), type: 'select', value: d.who, options: whoOptions() },
+      { name: 'who', label: t('who'), type: 'chips', value: d.who, options: whoOptions() },
       { name: 'due', label: t('due'), type: 'date', value: d.due },
-      { name: 'repeat', label: t('repeat'), type: 'select', value: d.repeat, options: ['none', 'daily', 'weekly', 'monthly'].map(k => [k, t(k)]) },
+      { name: 'repeat', label: t('repeat'), type: 'chips', value: d.repeat, options: ['none', 'daily', 'weekly', 'monthly'].map(k => [k, t(k)]) },
       { name: 'important', label: t('important'), type: 'checkbox', value: d.important }
     ], v => {
       if (!v.title) return false;
@@ -160,14 +169,16 @@
     base.repeat = base.repeat || (YEARLY.includes(base.type) ? 'yearly' : 'none');
     const d = item ? item.data : base;
     ask(t(item ? 'editEvent' : 'newEvent'), [
-      { name: 'title', label: t('title'), value: d.title, required: true },
-      { name: 'type', label: t('type'), type: 'select', value: d.type, options: TYPES.map(k => [k, emoji(k) + ' ' + t(k)]) },
+      { name: 'type', label: t('type'), type: 'chips', tiles: true, value: d.type, options: TYPES.map(k => [k, t(k), emoji(k)]) },
+      { name: 'title', label: t('title'), value: d.title, required: true, hint: t('titleHint') },
       { name: 'date', label: t('dateHint'), type: 'date', value: d.date, required: true },
-      { name: 'end', label: t('endDate'), type: 'date', value: d.end },
-      { name: 'time', label: t('time'), type: 'time', value: d.time },
-      { name: 'repeat', label: t('repeat'), type: 'select', value: d.repeat, options: ['none', 'weekly', 'monthly', 'yearly'].map(k => [k, t(k)]) },
-      { name: 'place', label: t('place'), value: d.place },
-      { name: 'memo', label: t('memo'), type: 'textarea', value: d.memo, max: 500 }
+      { name: 'repeat', label: t('repeat'), type: 'chips', value: d.repeat, options: ['none', 'weekly', 'monthly', 'yearly'].map(k => [k, t(k)]) },
+      { type: 'more', fields: [
+        { name: 'time', label: t('time'), type: 'time', value: d.time },
+        { name: 'end', label: t('endDate'), type: 'date', value: d.end },
+        { name: 'place', label: t('place'), value: d.place },
+        { name: 'memo', label: t('memo'), type: 'textarea', rows: 3, value: d.memo, max: 500 }
+      ] }
     ], v => {
       if (!v.title || !v.date) return false;
       if (v.end && v.end < v.date) { toast(t('badEnd')); return false; }
@@ -268,10 +279,10 @@
   function entryForm(type, category) {
     const accounts = all('account').map(a => [a.id, label(a)]);
     const categories = all('category').map(c => [c.id, label(c)]);
-    const fields = [{ name: 'amount', label: t('amount'), required: true, mode: 'decimal', max: 12 }];
-    if (type === 'expense') fields.push({ name: 'from', label: t('from'), type: 'select', options: accounts }, { name: 'category', label: t('category'), type: 'select', value: category, options: categories });
-    if (type === 'income') fields.push({ name: 'to', label: t('to'), type: 'select', options: accounts });
-    if (type === 'transfer') fields.push({ name: 'from', label: t('from'), type: 'select', options: accounts }, { name: 'to', label: t('to'), type: 'select', value: accounts[1] && accounts[1][0], options: accounts });
+    const fields = [{ name: 'amount', label: t('amount'), type: 'money', required: true }];
+    if (type === 'expense') fields.push({ name: 'category', label: t('category'), type: 'chips', value: category, options: categories }, { name: 'from', label: t('from'), type: 'chips', options: accounts });
+    if (type === 'income') fields.push({ name: 'to', label: t('to'), type: 'chips', options: accounts });
+    if (type === 'transfer') fields.push({ name: 'from', label: t('from'), type: 'chips', options: accounts }, { name: 'to', label: t('to'), type: 'chips', value: accounts[1] && accounts[1][0], options: accounts });
     fields.push({ name: 'date', label: t('date'), type: 'date', value: today(), required: true }, { name: 'memo', label: t('memo') });
     ask(t(type), fields, v => {
       const amount = toSen(v.amount);
@@ -301,7 +312,10 @@
   const card = (title, body, cls, emoji) => `<section class="card ${cls || ''}">${title ? `<h3>${emoji ? `<span class="emo" aria-hidden="true">${emoji}</span>` : ''}${title}</h3>` : ''}${body}</section>`;
   const empty = (msg, emoji) => `<p class="muted center"><span class="illus" aria-hidden="true">${emoji}</span>${msg}</p>`;
   const floaters = '<div class="floaters" aria-hidden="true"><i>💚</i><i>✨</i><i>🧡</i><i>🌸</i></div>';
-  const face = name => `<span class="face" aria-hidden="true">${esc(Array.from(name || '?')[0].toUpperCase())}</span>`;
+  // Only ever show a picture that is embedded image data, never a remote address.
+  const face = (name, photo) => /^data:image\/(jpeg|png|webp);base64,/.test(photo || '')
+    ? `<img class="face" src="${esc(photo)}" alt="">`
+    : `<span class="face" aria-hidden="true">${esc(Array.from(name || '?')[0].toUpperCase())}</span>`;
   const greeting = () => { const h = new Date().getHours(); return t(h < 12 ? 'morning' : h < 19 ? 'afternoon' : 'evening'); };
   const themeCard = () => {
     const now = window.applyTheme();
@@ -330,7 +344,7 @@
     return `<header class="hero">
         ${floaters}
         <div class="top"><span class="muted">${fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="round" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">⟳</button></div>
-        <div class="pair">${face(data.me.name)}<span class="heart" aria-hidden="true">❤️</span>${face(data.partner ? data.partner.name : '+')}</div>
+        <div class="pair">${face(data.me.name, data.me.photo)}<span class="heart" aria-hidden="true">❤️</span>${face(data.partner ? data.partner.name : '+', data.partner && data.partner.photo)}</div>
         <p class="muted">${greeting()}</p>
         <h1>${esc(t('hello', data.me.name))}</h1>
         ${since && since <= day
@@ -390,7 +404,28 @@
     return `<div class="split"><button data-act="${action}" data-id="-1" aria-label="‹">‹</button><b>${fromIso(month + '-01').toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</b><button data-act="${action}" data-id="1" aria-label="›">›</button></div>`;
   }
 
+  const CAL_TABS = [['month', 'tabMonth', '🗓️'], ['bday', 'tabBirthdays', '🎂'], ['anniversary', 'tabAnniversary', '💞'], ['keydate', 'tabImportant', '⭐']];
+  const calTabs = () => `<div class="tabs" role="tablist">${CAL_TABS.map(([id, key, mark]) => `<button role="tab" aria-selected="${calTab === id}" data-act="calTab" data-id="${id}"><i aria-hidden="true">${mark}</i>${t(key)}</button>`).join('')}</div>`;
+
+  // Every birthday (or anniversary, or important date), soonest first.
+  function dateList(type) {
+    const rows = events().filter(e => e.data.type === type).map(e => ({ e, next: nextDay(e.data) }))
+      .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'));
+    const add = { bday: 'addBirthday', anniversary: 'addAnniversary', keydate: 'addImportant' }[type];
+    const row = ({ e, next }) => {
+      const d = e.data;
+      const sub = [fmtDate(d.date, { day: 'numeric', month: 'long', year: 'numeric' }), next ? years(d, next) : ''].filter(Boolean).join(' · ');
+      return `<button class="card datecard" data-act="${e.auto || 'editEvent'}" data-id="${e.id}">
+        <span class="datebox" aria-hidden="true"><b>${fromIso(next || d.date).getDate()}</b>${fromIso(next || d.date).toLocaleDateString(locale(), { month: 'short' })}</span>
+        <span class="grow"><b>${esc(d.title)}</b><span class="muted">${esc(sub)}</span></span>
+        <span class="pill">${next ? countdown(next) : t('passed')}</span></button>`;
+    };
+    return `${rows.length ? rows.map(row).join('') : empty(t(type === 'bday' ? 'noBirthdays' : type === 'anniversary' ? 'noAnniversaries' : 'noImportant'), emoji(type))}
+      <button class="primary wide" data-act="quickEvent" data-id="${type}">+ ${t(add)}</button>`;
+  }
+
   function calendarScreen() {
+    if (calTab !== 'month') return `<h1>${t('calendar')}</h1>${calTabs()}${dateList(calTab)}`;
     const list = events(), first = fromIso(shownMonth + '-01');
     const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const offset = (first.getDay() + 6) % 7; // weeks start on Monday
@@ -403,15 +438,11 @@
       cells += `<button class="${s === selected ? 'sel' : ''} ${s === today() ? 'now' : ''}" data-act="pickDay" data-id="${s}" aria-label="${esc(fmtDate(s) + (marks.length ? ': ' + marks.map(e => e.data.title).join(', ') : ''))}">${n}<small aria-hidden="true">${marks.slice(0, 2).map(e => emoji(e.data.type)).join('')}</small></button>`;
     }
     const onDay = list.filter(e => occursOn(e.data, selected)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''));
-    const next = upcoming();
-    const isKey = o => YEARLY.includes(o.e.data.type) || o.e.data.type === 'keydate';
-    const key = next.filter(isKey), plans = next.filter(o => !isKey(o)).slice(0, 10);
-    return `<h1>${t('calendar')}</h1>
-      <div class="chips quick">${[['bday', 'bday'], ['anniversary', 'anniversary'], ['keydate', 'keydate'], ['date_night', 'newEvent']].map(([type, text]) => `<button data-act="quickEvent" data-id="${type}">${emoji(type)} ${t(text)}</button>`).join('')}</div>
+    const next = upcoming().slice(0, 8);
+    return `<h1>${t('calendar')}</h1>${calTabs()}
       ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>${shownMonth !== today().slice(0, 7) || selected !== today() ? `<button data-act="goToday">${t('today')}</button>` : ''}`)}
       ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (onDay.length ? onDay.map(e => eventRow({ e, day: selected })).join('') : `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="newEvent">+ ${t('addOnDay')}</button>`)}
-      ${card(t('keyDates'), key.length ? key.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('noKeyDates')}</p>`, '', '🎉')}
-      ${card(t('comingUp'), plans.length ? plans.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${card(t('comingUp'), next.length ? next.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
       ${list.length ? card('', `<button class="primary" data-act="icsAll">${t('allToPhone')}</button><p class="muted center">${t('remindHint')}</p>`) : ''}
       ${fab('newEvent', t('newEvent'))}`;
   }
@@ -439,7 +470,8 @@
     const title = i => i.data.title || i.data.name || i.data.text || i.data.memo || (i.data.key && t(i.data.key)) || (i.data.amount && rm(i.data.amount)) || i.kind;
     const p = data.partner;
     return `<h1>${t('profile')}</h1>
-      ${card('', `<p class="big">${esc(data.me.name)}</p><p class="muted">${t('birthday')}: ${data.me.birthday ? fmtDate(data.me.birthday, { dateStyle: 'medium' }) : '—'}</p>
+      ${card('', `<div class="photo">${face(data.me.name, data.me.photo)}<label class="pick">📷 ${t(data.me.photo ? 'changePhoto' : 'addPhoto')}<input type="file" id="photo" accept="image/*"></label>${data.me.photo ? `<button class="danger" data-act="removePhoto">${t('removePhoto')}</button>` : ''}</div>
+        <p class="big">${esc(data.me.name)}</p><p class="muted">${t('birthday')}: ${data.me.birthday ? fmtDate(data.me.birthday, { dateStyle: 'medium' }) : '—'}</p>
         <p class="muted">${t('partnerIs')}: ${p ? esc(p.name) + (p.birthday ? ' · ' + fmtDate(p.birthday, { day: 'numeric', month: 'long' }) : '') : t('notJoined')}</p>
         <button data-act="editProfile">${t('editProfile')}</button><button data-act="since">${t('togetherSince')}: ${data.couple.together_since ? fmtDate(data.couple.together_since, { dateStyle: 'medium' }) : '—'}</button>`)}
       ${card(t('language'), `<div class="split"><button class="${lang === 'en' ? 'primary small' : ''}" data-act="lang" data-id="en">English</button><button class="${lang === 'ms' ? 'primary small' : ''}" data-act="lang" data-id="ms">Bahasa Melayu</button></div>`)}
@@ -474,7 +506,7 @@
     const input = $('#addItem input');
     const typed = input ? { value: input.value, focus: document.activeElement === input, list: openList } : null;
     app.innerHTML = SCREENS[tab]();
-    const screen = tab + (openList || '');
+    const screen = tab + (openList || '') + (tab === 'calendar' ? calTab : '');
     app.classList.toggle('enter', screen !== render.last);
     render.last = screen;
     const again = $('#addItem input');
@@ -549,6 +581,8 @@
     editEvent(id) { eventForm(byId(id)); },
     ics(id) { exportEvents(events().filter(e => e.id === id)); },
     icsAll() { exportEvents(events().filter(e => nextDay(e.data))); },
+    removePhoto() { if (confirm(t('sure'))) return savePhoto(null); },
+    calTab(id) { calTab = id; render(); },
     quickEvent(type) { eventForm(null, { type }); },
     goToday() { selected = today(); shownMonth = selected.slice(0, 7); render(); },
     partnerDate() { toast(t('partnerDate')); },
@@ -563,7 +597,7 @@
     entry(type) { entryForm(type); },
     spend(id) { entryForm('expense', id); },
     newAccount() {
-      ask(t('newAccount'), [{ name: 'name', label: t('name'), required: true }, { name: 'opening', label: t('opening'), mode: 'decimal', max: 12 }],
+      ask(t('newAccount'), [{ name: 'name', label: t('name'), required: true }, { name: 'opening', label: t('opening'), type: 'money' }],
         v => (v.name ? act(() => store.add('account', { name: v.name, opening: toSen(v.opening) || 0 })) : false));
     },
     newCategory() {
@@ -587,6 +621,32 @@
     if (!el || busy) return;
     busy = true; // ignore double taps while a change is being saved
     try { await ACTIONS[el.dataset.act](el.dataset.id); } finally { busy = false; }
+  });
+
+  // Cut a square from the middle and shrink it, so it stays small to store and sync.
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 320;
+      canvas.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 320, 320);
+      return canvas.toDataURL('image/jpeg', 0.82);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function savePhoto(photo) {
+    // A database set up before photos existed needs supabase/add-photo.sql once.
+    if (!store.demo && data.me.photo === undefined) return toast(t('photoSetup'), 7000);
+    await act(() => store.updateProfile({ photo }));
+  }
+  app.addEventListener('change', async e => {
+    if (e.target.id !== 'photo' || !e.target.files[0]) return;
+    let photo;
+    try { photo = await shrink(e.target.files[0]); } catch (err) { return toast(t('badPhoto')); }
+    await savePhoto(photo);
   });
 
   app.addEventListener('submit', async e => {

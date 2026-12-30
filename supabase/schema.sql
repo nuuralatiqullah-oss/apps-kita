@@ -131,3 +131,8 @@ create policy answers_edit on public.answers for update to authenticated
 -- Live updates between the two phones.
 alter publication supabase_realtime add table
   public.couples, public.profiles, public.items, public.answers;
+
+-- Profile photos (also in add-photo.sql for databases set up earlier).
+alter table public.profiles add column if not exists photo text
+  check (photo is null or (photo like 'data:image/%' and char_length(photo) < 200000));
+grant update (photo) on public.profiles to authenticated;
