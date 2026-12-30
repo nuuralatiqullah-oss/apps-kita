@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '10'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '11'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -461,7 +461,6 @@
     return `${title}${calTabs()}
       ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>${shownMonth !== today().slice(0, 7) || selected !== today() ? `<button data-act="goToday">${t('today')}</button>` : ''}`)}
       ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (dayRows || `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="addOn">+ ${t('addOnDay')}</button>`)}
-      ${onThisDayCard(selected)}
       ${card(t('comingUp'), next.length ? next.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingSoon')}</p>`, '', '🗓️')}
       ${list.length ? card('', `<button class="primary" data-act="icsAll">${t('allToPhone')}</button><p class="muted center">${t('remindHint')}</p>`) : ''}
       ${fab('newMemory', t('newMemory'), `data-id="${selected}" data-second`)}
@@ -501,21 +500,6 @@
     return `<button class="recall" data-act="editMemory" data-id="${m.id}">
       ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<i aria-hidden="true">${MEMORY[d.type] || MEMORY.other}</i>`}
       <span><b><span aria-hidden="true">📸 </span>${esc(d.title)}</b><span class="muted">${esc([when, d.place].filter(Boolean).join(' · '))}</span></span></button>`;
-  }
-  // Memories from the week (Monday to Sunday) around a date, this year and earlier years.
-  function onThisDayCard(day) {
-    const monday = fromIso(day);
-    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
-    const week = Array.from({ length: 7 }, (unused, i) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
-    const found = [];
-    for (const m of all('memory')) {
-      const match = week.find(x => occursOn({ date: m.data.date, repeat: 'yearly' }, x));
-      if (match) found.push({ m, years: Number(match.slice(0, 4)) - Number(m.data.date.slice(0, 4)) });
-    }
-    found.sort((a, b) => b.m.data.date.localeCompare(a.m.data.date));
-    const short = x => fmtDate(x, { day: 'numeric', month: 'short' });
-    const rows = found.map(({ m, years }) => memoryRow(m, years ? `${t(years === 1 ? 'yearAgo' : 'yearsAgo', years)} · ${short(m.data.date)}` : fmtDate(m.data.date))).join('');
-    return card(t('onThisDay'), `<p class="muted">${short(week[0])} – ${short(week[6])}</p>` + (rows || `<p class="muted">${t('noneThisDay')}</p>`), '', '📸');
   }
   function memoryForm(item, date) {
     const d = item ? item.data : { date: date || today(), type: 'date_night' };
