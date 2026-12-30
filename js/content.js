@@ -96,6 +96,7 @@ window.TEXT = {
   pushInstall: ['First add the app to your home screen, then open it from there.', 'Tambah app ke skrin utama dahulu, kemudian buka dari situ.'],
   pushSetup: ['Notifications are not set up in Supabase yet.', 'Notifikasi belum disediakan di Supabase.'],
   version: ['version {0}', 'versi {0}'],
+  updating: ['Updating…', 'Mengemas kini…'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Only this site's own files.
-const CACHE = 'kita-v7';
+const CACHE = 'kita-v8';
 const FILES = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'js/setup.js', 'js/content.js', 'js/store.js', 'js/app.js', 'icons/icon-192.png'];
 self.addEventListener('install', e => {

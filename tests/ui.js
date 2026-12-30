@@ -29,6 +29,7 @@ const shots = process.argv[2];
   const save = async () => { await page.click('dialog button[type=submit]'); await page.waitForSelector('dialog[open]', { state: 'detached' }); };
   const choose = (name, value) => page.click(`label.choice:has(input[name=${name}][value=${value}])`);
   const has = async text => assert((await page.textContent('#app')).includes(text), 'missing: ' + text);
+  const shot_now = async name => shots && page.screenshot({ path: path.join(shots, name + '.png') });
   const shot = async name => shots && await page.waitForTimeout(3800) === undefined && page.screenshot({ path: path.join(shots, name + '.png') });
 
   await page.goto(url);
@@ -105,7 +106,7 @@ const shots = process.argv[2];
   await has('Running shoes'); await has('RM250.00'); await shot('wishes');
   await click('wishTab', 'theirs'); await has('has not added a wish');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 7');
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 8');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();
@@ -120,7 +121,11 @@ const shots = process.argv[2];
   await click('theme', 'dark'); assert.strictEqual(await theme(), 'dark');
   await click('theme', 'light'); assert.strictEqual(await theme(), 'light');
   assert((await page.getAttribute('meta[name=viewport]', 'content')).includes('maximum-scale=1'));
-  await Promise.all([page.waitForEvent('load'), page.click('[data-act=refresh]')]);
+  const reloaded = page.waitForEvent('load');
+  await page.click('[data-act=refresh]');
+  await page.waitForSelector('.veil .sync');
+  if (shots) { await page.waitForTimeout(350); await shot_now('refresh'); }
+  await reloaded;
   await page.waitForSelector('text=Hi, Aina'); assert.strictEqual(await theme(), 'light', 'theme is remembered');
   await click('tab', 'profile');
   await click('restore');

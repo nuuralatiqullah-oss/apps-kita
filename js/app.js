@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '7'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '8'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -37,6 +37,9 @@
     profile: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6'
   };
   const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+
+  // Drawn around the centre of its box, so it turns without wobbling.
+  const SYNC = '<svg class="sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5"/><path d="M20 3.5v5h-5"/><path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5"/><path d="M4 20.5v-5h5"/></svg>';
 
   // ---------- state ----------
   let data = null, tab = 'home', openList = null;
@@ -352,7 +355,7 @@
 
     return `<header class="hero">
         ${floaters}
-        <div class="top"><span class="muted">${fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="round" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">⟳</button></div>
+        <div class="top"><span class="muted">${fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="round glass" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">${SYNC}</button></div>
         <div class="pair">${face(data.me.name, data.me.photo)}<span class="heart" aria-hidden="true">❤️</span>${face(data.partner ? data.partner.name : '+', data.partner && data.partner.photo)}</div>
         <p class="muted">${greeting()}</p>
         <h1>${esc(t('hello', data.me.name))}</h1>
@@ -603,14 +606,14 @@
       ${card(t('appearance'), themeCard(), '', '🎨')}
       ${card(t('install'), `<p class="muted">${t('installAndroid')}</p><p class="muted">${t('installIos')}</p>`)}
       ${card(t('trash'), gone.length ? gone.map(i => `<div class="line"><span>${esc(title(i))}</span><button data-act="restore" data-id="${i.id}">${t('restore')}</button></div>`).join('') : `<p class="muted">${t('empty')}</p>`)}
-      ${card('', `<button data-act="refresh">⟳ ${t('refresh')}</button>${store.demo ? '' : `<button data-act="changePassword">🔑 ${t('changePassword')}</button>`}<button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}
+      ${card('', `<button class="refresh-row" data-act="refresh">${SYNC}<span>${t('refresh')}</span></button>${store.demo ? '' : `<button data-act="changePassword">🔑 ${t('changePassword')}</button>`}<button data-act="export">${t('download')}</button><button class="danger" data-act="signOut">${t(store.demo ? 'wipeDemo' : 'signOut')}</button>`)}
       <p class="muted center">Apps Kita · ${t('version', VERSION)}</p>`;
   }
 
   function authScreen() {
     nav.hidden = true;
     const signup = authMode === 'signup';
-    app.innerHTML = `<div class="auth enter">${floaters}<div class="top"><span></span><button class="round" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">⟳</button></div><img src="icons/icon-192.png" alt="" width="96" height="96"><h1>Apps Kita</h1><p class="muted">${t('tagline')}</p>
+    app.innerHTML = `<div class="auth enter">${floaters}<div class="top"><span></span><button class="round glass" data-act="refresh" aria-label="${t('refresh')}" title="${t('refresh')}">${SYNC}</button></div><img src="icons/icon-192.png" alt="" width="96" height="96"><h1>Apps Kita</h1><p class="muted">${t('tagline')}</p>
       <form id="auth">
         ${store.demo || signup ? `<label>${t('yourName')}<input name="name" required maxlength="60" autocomplete="name"></label>` : ''}
         ${store.demo ? '' : `<label>${t('email')}<input name="email" type="email" required autocomplete="email"></label>
@@ -650,14 +653,20 @@
     lang(id) { lang = id; localStorage.setItem('kita-lang', id); render(); },
     theme(id) { window.applyTheme(id); render(); },
     showPassword() { const i = $('input[name=password]'); i.type = i.type === 'password' ? 'text' : 'password'; },
-    async refresh() {
-      const button = $('[data-act=refresh]');
-      if (button) button.classList.add('spin');
+    async refresh(id, button) {
+      button.classList.add('busy');
+      const veil = document.createElement('div');
+      veil.className = 'veil';
+      veil.setAttribute('role', 'status');
+      veil.innerHTML = `<div>${SYNC}<span>${t('updating')}</span></div>`;
+      document.body.appendChild(veil);
+      const shown = new Promise(done => setTimeout(done, 700)); // long enough to see, not to wait
       // Fetch a newer version of the app if there is one, then start afresh.
       try {
         const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-        if (reg) await reg.update();
+        if (reg) await Promise.race([reg.update(), new Promise(done => setTimeout(done, 4000))]);
       } catch (e) { /* offline: reload from the saved copy */ }
+      await shown;
       location.reload();
     },
     authMode() { authMode = authMode === 'signup' ? 'signin' : 'signup'; render(); },
@@ -792,7 +801,7 @@
     const el = e.target.closest('[data-act]');
     if (!el || busy) return;
     busy = true; // ignore double taps while a change is being saved
-    try { await ACTIONS[el.dataset.act](el.dataset.id); } finally { busy = false; }
+    try { await ACTIONS[el.dataset.act](el.dataset.id, el); } finally { busy = false; }
   });
 
   // Cut a square from the middle and shrink it, so it stays small to store and sync.
