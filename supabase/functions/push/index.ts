@@ -38,6 +38,7 @@ async function send(userId: string, text: (ms: boolean) => string) {
       await webpush.sendNotification(row.sub, JSON.stringify({ title: "Apps Kita", body: text(row.lang === "ms") }), {
         vapidDetails: { subject: "https://github.com/nuuralatiqullah-oss/apps-kita", publicKey: k.public_key, privateKey: k.private_key },
         TTL: 86400,
+        urgency: "high", // otherwise a sleeping phone may hold it back
       });
       sent++;
     } catch (e: any) {

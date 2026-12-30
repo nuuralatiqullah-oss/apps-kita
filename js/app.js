@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '14'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '15'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -531,7 +531,7 @@
       else {
         const name = data.partner.name;
         store.notify(type)
-          .then(r => toast(t(r && r.sent ? 'partnerTold' : 'partnerNotTold', name), r && r.sent ? 3000 : 7000))
+          .then(r => toast(r && r.sent ? t('partnerTold', `${name} (📱 ${r.sent})`) : t('partnerNotTold', name), r && r.sent ? 5000 : 7000))
           .catch(() => toast(t('partnerNotTold', name), 7000));
       }
     }

@@ -129,7 +129,7 @@ const shots = process.argv[2];
   await page.click('dialog label.choice:has-text("Outings")'); await save();
   await click('tab', 'lists'); await shot('lists'); await page.click('text=Outings'); await has('Zoo day ·'); await has('Cinema night ·');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 14');
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 15');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();
