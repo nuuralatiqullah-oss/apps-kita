@@ -116,7 +116,16 @@ const shots = process.argv[2];
   await click('tab', 'memories'); await has('Last year picnic');
   await click('tab', 'calendar'); await has('Sunset in Melaka');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 11');
+  // a new event can also be put on a list, new or existing
+  await click('tab', 'calendar'); await click('newEvent');
+  if (await page.isVisible('input[name=listName]')) throw new Error('list name should be hidden until "new list" is chosen');
+  await page.fill('input[name=title]', 'Zoo day'); await choose('list', 'new'); await page.fill('input[name=listName]', 'Outings');
+  await shot_now('eventlist'); await save();
+  await click('newEvent'); await page.fill('input[name=title]', 'Cinema night');
+  await page.click('dialog label.choice:has-text("Outings")'); await save();
+  await click('tab', 'lists'); await page.click('text=Outings'); await has('Zoo day ·'); await has('Cinema night ·');
+
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 12');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();

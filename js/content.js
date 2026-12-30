@@ -98,6 +98,7 @@ window.TEXT = {
   version: ['version {0}', 'versi {0}'],
   updating: ['Updating…', 'Mengemas kini…'],
   
+  addToList: ['Also add to a list?', 'Tambah juga ke senarai?'], noList: ['No', 'Tidak'], plans: ['Plans', 'Rancangan'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 

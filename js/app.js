@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '11'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '12'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -183,6 +183,11 @@
       { name: 'title', label: t('title'), value: d.title, required: true, hint: t('titleHint') },
       { name: 'date', label: t('dateHint'), type: 'date', value: d.date, required: true },
       { name: 'repeat', label: t('repeat'), type: 'chips', value: d.repeat, options: ['none', 'weekly', 'monthly', 'yearly'].map(k => [k, t(k)]) },
+      // Only for a new event, so saving an edit cannot add the same line twice.
+      ...(item ? [] : [
+        { name: 'list', label: t('addToList'), type: 'chips', value: 'no', options: [['no', t('noList')], ...all('list').map(l => [l.id, l.data.name]), ['new', '+ ' + t('newList')]] },
+        { name: 'listName', label: t('listName'), hint: t('plans') }
+      ]),
       { type: 'more', fields: [
         { name: 'time', label: t('time'), type: 'time', value: d.time },
         { name: 'end', label: t('endDate'), type: 'date', value: d.end },
@@ -195,7 +200,15 @@
       if (v.end === v.date || v.repeat !== 'none') v.end = '';
       // Show the month of the next time it happens, not the year of birth.
       selected = nextDay(v) || v.date; shownMonth = selected.slice(0, 7);
-      return act(() => (item ? patch(item, v) : store.add('event', v)));
+      const { list = 'no', listName = '', ...event } = v;
+      return act(async () => {
+        if (item) return patch(item, event);
+        await store.add('event', event);
+        if (list === 'no') return;
+        const target = list === 'new' ? (await store.add('list', { name: listName || t('plans') })).id : list;
+        const day = fmtDate(event.date, { day: 'numeric', month: 'short', year: 'numeric' });
+        await store.add('listitem', { list: target, text: `${event.title} · ${day}` });
+      });
     }, item && (() => trash(item.id)));
   }
   // Birthdays and the anniversary come from the profiles, so nobody types them twice.
@@ -730,7 +743,7 @@
     newEvent() { eventForm(); },
     addOn() {
       sheet.innerHTML = `<header><h2 tabindex="-1" autofocus>${esc(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><button type="button" class="round" data-act="closeSheet" aria-label="${t('cancel')}">✕</button></header>
-        <div class="choices"><button type="button" class="primary" data-act="newEvent">🗓️ ${t('newEvent')}</button><button type="button" data-act="newMemory" data-id="${selected}">📸 ${t('newMemory')}</button></div>`;
+        <div class="actions"><button type="button" class="primary" data-act="newEvent">🗓️ ${t('newEvent')}</button><button type="button" data-act="newMemory" data-id="${selected}">📸 ${t('newMemory')}</button></div>`;
       sheet.showModal();
     },
     editEvent(id) { eventForm(byId(id)); },
