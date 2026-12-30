@@ -106,7 +106,16 @@ const shots = process.argv[2];
   await has('Running shoes'); await has('RM250.00'); await shot('wishes');
   await click('wishTab', 'theirs'); await has('has not added a wish');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 8');
+  // calendar: today's memory, and one from a year earlier, show under "On this day"
+  await click('tab', 'calendar'); await click('calTab', 'month');
+  await has('On this day'); await has('Sunset in Melaka');
+  await click('newMemory'); await page.fill('input[name=title]', 'Last year picnic');
+  await page.fill('input[name=date]', await page.evaluate(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA'); }));
+  await save(); await has('1 year ago'); await shot('onthisday');
+  await click('tab', 'memories'); await has('Last year picnic');
+  await click('tab', 'calendar'); await has('On this day');
+
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 9');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();

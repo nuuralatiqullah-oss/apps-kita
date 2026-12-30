@@ -194,3 +194,9 @@ label.pick { display: inline-flex; align-items: center; min-height: 44px; margin
 .month { margin: 14px 4px 8px; font-size: 1rem; color: var(--muted); }
 label.pick.wide { display: flex; justify-content: center; gap: 8px; margin: 12px 0; overflow-wrap: anywhere; }
 a { color: var(--main); }
+.top h1 { margin-right: auto; }
+.pill { width: auto; flex: none; border-radius: 999px; white-space: nowrap; }
+.recall { display: flex; align-items: center; justify-content: flex-start; gap: 12px; text-align: left; }
+.recall img, .recall i { width: 56px; height: 56px; flex: none; border-radius: 14px; object-fit: cover; }
+.recall i { display: grid; place-items: center; font-style: normal; font-size: 1.6rem; background: var(--card); }
+.recall > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
