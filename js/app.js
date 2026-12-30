@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '12'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '13'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -411,20 +411,46 @@
       ${fab('newTask', t('newTask'))}`;
   }
 
+  // A picture for a list, guessed from its name.
+  const LIST_ICONS = [
+    [/grocer|shop|market|dapur|barang|beli/i, '🛒'], [/film|movie|wayang|drama|series/i, '🎬'],
+    [/food|eat|makan|cafe|restaurant|resto/i, '🍜'], [/place|trip|travel|outing|tempat|jalan|cuti/i, '📍'],
+    [/gift|hadiah/i, '🎁'], [/plan|event|rancang|date/i, '🗓️']
+  ];
+  const listIcon = name => (LIST_ICONS.find(([words]) => words.test(name)) || [0, '📝'])[1];
+  const progress = (done, total) => `<span class="bar" aria-hidden="true"><span style="width:${total ? Math.round(done / total * 100) : 0}%"></span></span>`;
+  const listState = (done, total) => (!total ? t('emptyList') : done === total ? '✓ ' + t('allDone') : t('left', total - done));
+
   function listsScreen() {
     const items = all('listitem');
+    const inList = id => items.filter(i => i.data.list === id);
     const list = openList && all('list').find(l => l.id === openList);
     if (!list) {
       const lists = all('list');
+      const cards = lists.map(l => {
+        const mine = inList(l.id), done = mine.filter(i => i.data.done).length;
+        const preview = mine.filter(i => !i.data.done).slice(0, 3).map(i => i.data.text).join(' · ');
+        return `<button class="card listcard" data-act="openList" data-id="${l.id}">
+          <i aria-hidden="true">${listIcon(l.data.name)}</i>
+          <span class="grow"><b>${esc(l.data.name)}</b>${preview ? `<span class="muted one">${esc(preview)}</span>` : ''}${progress(done, mine.length)}<span class="muted">${listState(done, mine.length)}</span></span>
+          <span class="chev" aria-hidden="true">›</span></button>`;
+      }).join('');
       return `<h1>${t('lists')}</h1>
-        ${lists.length ? lists.map(l => `<button class="card line" data-act="openList" data-id="${l.id}"><b>${esc(l.data.name)}</b><span class="muted">${t('left', items.filter(i => i.data.list === l.id && !i.data.done).length)}</span></button>`).join('') : empty(t('noLists'), '🛒')}
+        ${cards || empty(t('noLists'), '🛒')}
         ${fab('newList', t('newList'))}`;
     }
-    const mine = items.filter(i => i.data.list === list.id).sort((a, b) => !!a.data.done - !!b.data.done);
-    return `<button data-act="closeList">‹ ${t('back')}</button><h1>${esc(list.data.name)}</h1>
-      <form class="inline" id="addItem"><input name="text" placeholder="${t('newItem')}" aria-label="${t('newItem')}" maxlength="200" autocomplete="off"><button class="primary small">${t('add')}</button></form>
-      ${mine.length ? card('', mine.map(i => `<div class="todo ${i.data.done ? 'ticked' : ''}"><button class="tick" data-act="toggleItem" data-id="${i.id}" aria-label="${t('done')}: ${esc(i.data.text)}">${i.data.done ? '✓' : ''}</button><span class="grow">${esc(i.data.text)}</span><button class="x" data-act="trash" data-id="${i.id}" aria-label="${t('delete')}">✕</button></div>`).join('')) : ''}
-      <button class="danger" data-act="deleteList" data-id="${list.id}">${t('deleteList')}</button>`;
+    const mine = inList(list.id);
+    const open = mine.filter(i => !i.data.done), done = mine.filter(i => i.data.done);
+    const row = i => `<div class="todo item ${i.data.done ? 'ticked' : ''}">
+      <button class="check" data-act="toggleItem" data-id="${i.id}" aria-pressed="${!!i.data.done}" aria-label="${t('done')}: ${esc(i.data.text)}"><span class="tick" aria-hidden="true">${i.data.done ? '✓' : ''}</span><span class="grow">${esc(i.data.text)}</span></button>
+      <button class="x" data-act="trash" data-id="${i.id}" aria-label="${t('delete')}: ${esc(i.data.text)}">✕</button></div>`;
+    return `<button data-act="closeList">‹ ${t('back')}</button>
+      <section class="card accent listhead"><i aria-hidden="true">${listIcon(list.data.name)}</i><div class="grow"><h1>${esc(list.data.name)}</h1>${progress(done.length, mine.length)}<span class="muted">${listState(done.length, mine.length)}</span></div></section>
+      <form class="addbar" id="addItem"><input name="text" placeholder="${t('newItem')}" aria-label="${t('newItem')}" maxlength="200" autocomplete="off" enterkeyhint="done"><button class="primary" aria-label="${t('add')}">+</button></form>
+      ${open.length ? card('', open.map(row).join('')) : ''}
+      ${done.length ? card(`${t('done')} (${done.length})`, done.map(row).join(''), 'finished') : ''}
+      ${mine.length ? '' : empty(t('noItems'), '✍️')}
+      <button class="danger wide" data-act="deleteList" data-id="${list.id}">🗑️ ${t('deleteList')}</button>`;
   }
 
   function monthHeader(month, action) {

@@ -206,3 +206,25 @@ a { color: var(--main); }
 .actions button { min-height: 52px; margin: 0; }
 dialog form:not(:has(input[name=list][value=new]:checked)) label:has(input[name=listName]) { display: none; }
 dialog { scroll-padding: 80px 0 100px; }
+
+/* ---------- lists ---------- */
+.listcard { display: flex; align-items: center; gap: 14px; }
+.listcard > i, .listhead > i { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--soft); font-style: normal; font-size: 1.6rem; }
+.listcard .grow { gap: 4px; align-items: stretch; }
+.listcard b { font-size: 1.05rem; }
+.one { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chev { color: var(--muted); font-size: 1.4rem; }
+.bar { display: block; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--main); transition: width .3s; }
+.card.listhead { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.listhead > i { background: var(--card); }
+.listhead .grow { align-items: stretch; gap: 6px; }
+.listhead h1 { margin: 0; font-size: 1.5rem; }
+.addbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgb(60 40 20 / .07); }
+.addbar input { flex: 1; min-width: 0; margin: 0; border: 0; background: none; padding-left: 14px; }
+.addbar button { width: 46px; min-width: 46px; height: 46px; padding: 0; margin: 0; flex: none; border-radius: 50%; font-size: 1.5rem; line-height: 1; }
+.addbar:focus-within { border-color: var(--main); }
+.item .check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; padding: 6px 0; margin: 0; text-align: left; }
+.item .tick { display: grid; place-items: center; }
+.card.finished { background: transparent; box-shadow: none; }
+.card > .danger.wide, .danger.wide { display: block; width: 100%; margin-top: 4px; }

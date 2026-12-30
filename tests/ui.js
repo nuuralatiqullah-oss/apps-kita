@@ -55,6 +55,10 @@ const shots = process.argv[2];
 
   await click('tab', 'lists'); await click('newList'); await page.fill('input[name=name]', 'Groceries'); await save();
   await page.fill('#addItem input', 'Eggs'); await page.press('#addItem input', 'Enter'); await has('Eggs');
+  await page.fill('#addItem input', 'Fresh milk'); await page.click('#addItem button'); await has('Fresh milk'); await has('2 left');
+  await page.click('.item .check:has-text("Fresh milk")'); await has('Done (1)'); await has('1 left'); await shot('listdetail');
+  await page.click('.item.ticked .check'); await has('2 left');
+  await page.click('.item:has-text("Fresh milk") .x'); await has('1 left');
   await click('toggleItem'); assert.strictEqual(await page.locator('.todo.ticked').count(), 1);
   await click('trash'); assert.strictEqual(await page.locator('.todo').count(), 0);
 
@@ -123,9 +127,9 @@ const shots = process.argv[2];
   await shot_now('eventlist'); await save();
   await click('newEvent'); await page.fill('input[name=title]', 'Cinema night');
   await page.click('dialog label.choice:has-text("Outings")'); await save();
-  await click('tab', 'lists'); await page.click('text=Outings'); await has('Zoo day ·'); await has('Cinema night ·');
+  await click('tab', 'lists'); await shot('lists'); await page.click('text=Outings'); await has('Zoo day ·'); await has('Cinema night ·');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 12');
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 13');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();
