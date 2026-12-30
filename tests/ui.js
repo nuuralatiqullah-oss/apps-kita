@@ -76,6 +76,8 @@ const shots = process.argv[2];
   await page.fill('input[name=title]', 'Langkawi'); await page.fill('input[name=date]', '2030-05-01'); await page.click('summary'); await page.fill('input[name=end]', '2030-05-03'); await save();
   await click('pickDay', '2030-05-02'); await has('Langkawi');
   await click('goToday');
+  const soonCard = page.locator('.card', { has: page.locator('h3', { hasText: 'Coming up' }) });
+  assert(!(await soonCard.textContent()).includes('Langkawi'), 'coming up stops at three months');
   const whole = page.waitForEvent('download'); await click('icsAll');
   const ics = fs.readFileSync(await (await whole).path(), 'utf8');
   assert(ics.includes('RRULE:FREQ=YEARLY') && ics.includes('DTSTART;VALUE=DATE:19701231') && ics.includes('DTEND;VALUE=DATE:20300504') && ics.includes('BEGIN:VALARM'));

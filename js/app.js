@@ -220,6 +220,8 @@
   }
   const upcoming = () => events().map(e => ({ e, day: nextDay(e.data) })).filter(o => o.day)
     .sort((a, b) => a.day.localeCompare(b.day) || (a.e.data.time || '').localeCompare(b.e.data.time || ''));
+  // "Coming up" looks three months ahead; the date tabs still list everything.
+  const comingUp = () => upcoming().filter(o => o.day <= addMonths(today(), 3));
   function countdown(day) {
     const n = dayNumber(day) - dayNumber(today());
     return n === 0 ? t('today') : n === 1 ? t('tomorrow') : t('inDays', n);
@@ -330,7 +332,7 @@
     const week = Math.floor((dayNumber(day) + 3) / 7);
     const idea = pick(window.IDEAS[(week + Number(localStorage.getItem('kita-idea') || 0)) % window.IDEAS.length]);
     const note = all('note').slice(-1)[0];
-    const soon = upcoming().slice(0, 4);
+    const soon = comingUp().slice(0, 4);
     const todo = all('task').filter(i => !i.data.done).length;
     const month = day.slice(0, 7);
     const spent = all('entry').filter(e => e.data.type === 'expense' && e.data.date.startsWith(month)).reduce((s, e) => s + e.data.amount, 0);
@@ -360,7 +362,7 @@
         ${data.partner && !mine ? `<p class="muted">${t('hidden')}</p>` : ''}
         <div class="split"><span class="muted">${t('streak', streak())}</span><button class="primary small" data-act="answer">${t(mine ? 'editAnswer' : 'answer')}</button></div>`, 'accent', '💬')}
       ${card(t('note'), `${note ? `<p class="big">${esc(note.data.text)}</p><p class="muted">${esc(nameOf(note.created_by))}</p>` : `<p class="muted">${t('noNote')}</p>`}<button data-act="note">${t('writeNote')}</button>`, '', '💌')}
-      ${card(t('comingUp'), soon.length ? soon.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${card(t('comingUp'), soon.length ? soon.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingSoon')}</p>`, '', '🗓️')}
       ${card(t('idea'), `<p class="big">${esc(idea)}</p><div class="split"><button data-act="planIdea" data-id="${esc(idea)}">${t('planIt')}</button><button data-act="nextIdea">${t('another')}</button></div>`, '', '🎈')}
       <div class="tiles">
         <button data-act="tab" data-id="tasks">${icon('tasks')}<b>${t('tasks')}</b><span class="muted">${t('todo', todo)}</span></button>
@@ -438,11 +440,11 @@
       cells += `<button class="${s === selected ? 'sel' : ''} ${s === today() ? 'now' : ''}" data-act="pickDay" data-id="${s}" aria-label="${esc(fmtDate(s) + (marks.length ? ': ' + marks.map(e => e.data.title).join(', ') : ''))}">${n}<small aria-hidden="true">${marks.slice(0, 2).map(e => emoji(e.data.type)).join('')}</small></button>`;
     }
     const onDay = list.filter(e => occursOn(e.data, selected)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''));
-    const next = upcoming().slice(0, 8);
+    const next = comingUp();
     return `<h1>${t('calendar')}</h1>${calTabs()}
       ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>${shownMonth !== today().slice(0, 7) || selected !== today() ? `<button data-act="goToday">${t('today')}</button>` : ''}`)}
       ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (onDay.length ? onDay.map(e => eventRow({ e, day: selected })).join('') : `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="newEvent">+ ${t('addOnDay')}</button>`)}
-      ${card(t('comingUp'), next.length ? next.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingPlanned')}</p>`, '', '🗓️')}
+      ${card(t('comingUp'), next.length ? next.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingSoon')}</p>`, '', '🗓️')}
       ${list.length ? card('', `<button class="primary" data-act="icsAll">${t('allToPhone')}</button><p class="muted center">${t('remindHint')}</p>`) : ''}
       ${fab('newEvent', t('newEvent'))}`;
   }

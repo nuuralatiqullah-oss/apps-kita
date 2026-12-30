@@ -76,6 +76,7 @@ window.TEXT = {
   addPhoto: ['Add photo', 'Tambah gambar'], changePhoto: ['Change photo', 'Tukar gambar'], removePhoto: ['Remove photo', 'Buang gambar'],
   badPhoto: ['Could not read that picture.', 'Gambar itu tidak dapat dibaca.'],
   photoSetup: ['One more setup step: run supabase/add-photo.sql in Supabase.', 'Satu langkah lagi: jalankan supabase/add-photo.sql di Supabase.'],
+  nothingSoon: ['Nothing in the next 3 months.', 'Tiada apa-apa dalam 3 bulan akan datang.'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };
 
