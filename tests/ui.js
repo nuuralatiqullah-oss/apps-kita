@@ -109,13 +109,18 @@ const shots = process.argv[2];
   // calendar: today's memory, and one from a year earlier, show under "On this day"
   await click('tab', 'calendar'); await click('calTab', 'month');
   await has('On this day'); await has('Sunset in Melaka');
-  await click('newMemory'); await page.fill('input[name=title]', 'Last year picnic');
+  await click('addOn'); await page.waitForSelector('dialog [data-act=newEvent]'); await shot_now('choose');
+  await page.click('dialog [data-act=newMemory]'); await page.fill('input[name=title]', 'Last year picnic');
   await page.fill('input[name=date]', await page.evaluate(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA'); }));
   await save(); await has('1 year ago'); await shot('onthisday');
+  // the week card also picks up a memory from another day of the same week
+  const other = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + ((d.getDay() + 6) % 7 ? -1 : 1)); d.setFullYear(d.getFullYear() - 2); d.setDate(d.getDate()); return d.toLocaleDateString('en-CA'); });
+  await click('newMemory'); await page.fill('input[name=title]', 'Same week hike');
+  await page.fill('input[name=date]', other); await save(); await has('Same week hike');
   await click('tab', 'memories'); await has('Last year picnic');
   await click('tab', 'calendar'); await has('On this day');
 
-  await click('tab', 'profile'); await has('Recently deleted'); await has('version 9');
+  await click('tab', 'profile'); await has('Recently deleted'); await has('version 10');
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600;
     const g = c.getContext('2d'); g.fillStyle = '#7ab'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#fc9'; g.beginPath(); g.arc(450, 300, 180, 0, 7); g.fill();

@@ -2,7 +2,7 @@
   const $ = sel => document.querySelector(sel);
   const app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), toastBox = $('#toast');
   const store = window.store;
-  const VERSION = '9'; // shown in Profile, so you can tell which copy a phone runs
+  const VERSION = '10'; // shown in Profile, so you can tell which copy a phone runs
   // Arriving from a "reset password" email.
   let recovering = window.KITA_RECOVERY;
 
@@ -333,7 +333,7 @@
     const now = window.applyTheme();
     return `<div class="split three">${[['auto', 'themeAuto', '📱'], ['light', 'themeLight', '☀️'], ['dark', 'themeDark', '🌙']].map(([k, key, e]) => `<button class="${now === k ? 'primary small' : ''}" data-act="theme" data-id="${k}" aria-pressed="${now === k}">${e} ${t(key)}</button>`).join('')}</div>`;
   };
-  const fab = (action, text) => `<button class="fab" data-act="${action}">+ ${text}</button>`;
+  const fab = (action, text, extra = '') => `<button class="fab" data-act="${action}" ${extra}>+ ${text}</button>`;
 
   function homeScreen() {
     const since = data.couple.together_since;
@@ -456,12 +456,15 @@
     }
     const onDay = list.filter(e => occursOn(e.data, selected)).sort((a, b) => (a.data.time || '').localeCompare(b.data.time || ''));
     const next = comingUp();
+    const memories = all('memory').filter(m => m.data.date === selected);
+    const dayRows = onDay.map(e => eventRow({ e, day: selected })).join('') + memories.map(m => memoryRow(m, m.data.memo)).join('');
     return `${title}${calTabs()}
       ${card('', monthHeader(shownMonth, 'month') + `<div class="grid">${cells}</div>${shownMonth !== today().slice(0, 7) || selected !== today() ? `<button data-act="goToday">${t('today')}</button>` : ''}`)}
-      ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (onDay.length ? onDay.map(e => eventRow({ e, day: selected })).join('') : `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="newEvent">+ ${t('addOnDay')}</button>`)}
+      ${card(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }), (dayRows || `<p class="muted">${t('noEvents')}</p>`) + `<button data-act="addOn">+ ${t('addOnDay')}</button>`)}
       ${onThisDayCard(selected)}
       ${card(t('comingUp'), next.length ? next.map(o => eventRow(o, true)).join('') : `<p class="muted">${t('nothingSoon')}</p>`, '', '🗓️')}
       ${list.length ? card('', `<button class="primary" data-act="icsAll">${t('allToPhone')}</button><p class="muted center">${t('remindHint')}</p>`) : ''}
+      ${fab('newMemory', t('newMemory'), `data-id="${selected}" data-second`)}
       ${fab('newEvent', t('newEvent'))}`;
   }
 
@@ -493,22 +496,26 @@
 
   const MEMORY = { date_night: '☕', trip: '✈️', other: '📸' };
   const memorySrc = d => d.photo || (data.urls && data.urls[d.path]);
-  // Memories from this calendar date: that day itself and the same day in earlier years.
+  function memoryRow(m, when) {
+    const d = m.data, src = memorySrc(d);
+    return `<button class="recall" data-act="editMemory" data-id="${m.id}">
+      ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<i aria-hidden="true">${MEMORY[d.type] || MEMORY.other}</i>`}
+      <span><b><span aria-hidden="true">📸 </span>${esc(d.title)}</b><span class="muted">${esc([when, d.place].filter(Boolean).join(' · '))}</span></span></button>`;
+  }
+  // Memories from the week (Monday to Sunday) around a date, this year and earlier years.
   function onThisDayCard(day) {
-    const list = all('memory').filter(m => occursOn({ date: m.data.date, repeat: 'yearly' }, day))
-      .sort((a, b) => b.data.date.localeCompare(a.data.date));
-    const when = d => {
-      const n = Number(day.slice(0, 4)) - Number(d.date.slice(0, 4));
-      return n ? t(n === 1 ? 'yearAgo' : 'yearsAgo', n) : fmtDate(d.date);
-    };
-    const rows = list.map(m => {
-      const d = m.data, src = memorySrc(d);
-      return `<button class="recall" data-act="editMemory" data-id="${m.id}">
-        ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<i aria-hidden="true">${MEMORY[d.type] || MEMORY.other}</i>`}
-        <span><b>${esc(d.title)}</b><span class="muted">${esc([when(d), d.place].filter(Boolean).join(' · '))}</span></span></button>`;
-    }).join('');
-    return card(t('onThisDay'), (rows || `<p class="muted">${t('noneThisDay')}</p>`) +
-      (day <= today() ? `<button data-act="newMemory" data-id="${day}">+ ${t('newMemory')}</button>` : ''), '', '📸');
+    const monday = fromIso(day);
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+    const week = Array.from({ length: 7 }, (unused, i) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+    const found = [];
+    for (const m of all('memory')) {
+      const match = week.find(x => occursOn({ date: m.data.date, repeat: 'yearly' }, x));
+      if (match) found.push({ m, years: Number(match.slice(0, 4)) - Number(m.data.date.slice(0, 4)) });
+    }
+    found.sort((a, b) => b.m.data.date.localeCompare(a.m.data.date));
+    const short = x => fmtDate(x, { day: 'numeric', month: 'short' });
+    const rows = found.map(({ m, years }) => memoryRow(m, years ? `${t(years === 1 ? 'yearAgo' : 'yearsAgo', years)} · ${short(m.data.date)}` : fmtDate(m.data.date))).join('');
+    return card(t('onThisDay'), `<p class="muted">${short(week[0])} – ${short(week[6])}</p>` + (rows || `<p class="muted">${t('noneThisDay')}</p>`), '', '📸');
   }
   function memoryForm(item, date) {
     const d = item ? item.data : { date: date || today(), type: 'date_night' };
@@ -737,6 +744,11 @@
     trash(id) { return trash(id); },
     restore(id) { return act(() => store.update(id, { deleted_at: null })); },
     newEvent() { eventForm(); },
+    addOn() {
+      sheet.innerHTML = `<header><h2 tabindex="-1" autofocus>${esc(fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><button type="button" class="round" data-act="closeSheet" aria-label="${t('cancel')}">✕</button></header>
+        <div class="choices"><button type="button" class="primary" data-act="newEvent">🗓️ ${t('newEvent')}</button><button type="button" data-act="newMemory" data-id="${selected}">📸 ${t('newMemory')}</button></div>`;
+      sheet.showModal();
+    },
     editEvent(id) { eventForm(byId(id)); },
     ics(id) { exportEvents(events().filter(e => e.id === id)); },
     icsAll() { exportEvents(events().filter(e => nextDay(e.data))); },

@@ -97,7 +97,7 @@ window.TEXT = {
   pushSetup: ['Notifications are not set up in Supabase yet.', 'Notifikasi belum disediakan di Supabase.'],
   version: ['version {0}', 'versi {0}'],
   updating: ['Updating…', 'Mengemas kini…'],
-  onThisDay: ['On this day', 'Pada hari ini'], noneThisDay: ['No memories on this date yet.', 'Belum ada kenangan pada tarikh ini.'],
+  onThisDay: ['On this day', 'Pada hari ini'], noneThisDay: ['No memories in this week yet.', 'Belum ada kenangan pada minggu ini.'],
   yearAgo: ['{0} year ago', '{0} tahun lalu'], yearsAgo: ['{0} years ago', '{0} tahun lalu'],
   offline: ['No connection. Showing the last saved copy.', 'Tiada sambungan. Memaparkan salinan terakhir.'], failed: ['Could not save. Check your connection.', 'Tidak dapat simpan. Semak sambungan anda.']
 };

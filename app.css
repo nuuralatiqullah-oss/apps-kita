@@ -200,3 +200,7 @@ a { color: var(--main); }
 .recall img, .recall i { width: 56px; height: 56px; flex: none; border-radius: 14px; object-fit: cover; }
 .recall i { display: grid; place-items: center; font-style: normal; font-size: 1.6rem; background: var(--card); }
 .recall > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.fab[data-second] { bottom: calc(env(safe-area-inset-bottom) + 146px); }
+#app:has(.fab[data-second]) { padding-bottom: calc(env(safe-area-inset-bottom) + 220px); }
+.choices { display: grid; gap: 10px; padding: 4px 0 calc(env(safe-area-inset-bottom) + 18px); }
+.choices button { min-height: 52px; margin: 0; }
